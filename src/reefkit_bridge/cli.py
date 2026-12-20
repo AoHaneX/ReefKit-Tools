@@ -1,0 +1,481 @@
+"""Command line: a thin layer over ``Bridge.call_tool``, the same entry point the MCP server uses."""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import platform
+import sys
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import reefkit_bridge
+from reefkit_bridge.connectors.base import CallContext
+from reefkit_bridge.core import configuration as cfg
+from reefkit_bridge.core import discovery
+from reefkit_bridge.core.errors import BridgeError
+from reefkit_bridge.core.logging import setup_logging
+from reefkit_bridge.core.registry import Bridge
+
+EPILOG = """codes de sortie : 0 succès · 1 échec de l'outil · 2 usage · 3 permission refusée · 4 connecteur indisponible
+· 5 connexion ou délai · 6 entrée invalide · 7 configuration"""
+
+Leaf = Callable[[argparse.Namespace], tuple[str, dict[str, Any], str | None]]  # -> (tool, arguments, connector id)
+
+
+def _put(args: dict[str, Any], ns: argparse.Namespace, *names: str) -> None:
+    for name in names:
+        value = getattr(ns, name, None)
+        if value is not None:
+            args[name] = value
+
+
+def _abs(paths: list[str]) -> list[str]:
+    return [str(Path(p).resolve()) for p in paths]
+
+
+def _json_arg(path: str) -> Any:
+    try:
+        text = sys.stdin.read() if path == "-" else Path(path).read_text(encoding="utf-8")
+        return json.loads(text)
+    except (OSError, ValueError) as error:
+        raise BridgeError("invalid_input", f"Cannot read JSON from {path}: {error}") from error
+
+
+# ---------------------------------------------------------------------------------------------- parser
+
+
+def build_parser() -> argparse.ArgumentParser:
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="sortie JSON")
+    common.add_argument("--dry-run", action="store_true", default=argparse.SUPPRESS, help="simule sans rien modifier")
+
+    parser = argparse.ArgumentParser(
+        prog="reefkit-bridge",
+        description="ReefKit Bridge : une CLI et un serveur MCP local pour les applications ReefKit.",
+        epilog=EPILOG,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    parser.add_argument("--version", action="version", version=f"reefkit-bridge {reefkit_bridge.__version__}")
+    parser.add_argument("--json", action="store_true", help="sortie JSON")
+    parser.add_argument("--dry-run", action="store_true", help="simule sans rien modifier")
+    top = parser.add_subparsers(dest="command", metavar="commande", required=True)
+
+    def leaf(sub: Any, name: str, help_: str, build: Leaf) -> argparse.ArgumentParser:
+        p = sub.add_parser(name, help=help_, description=help_, parents=[common])
+        p.set_defaults(handler=build)
+        return p
+
+    # --- local commands
+    p = top.add_parser("doctor", help="diagnostic de l'installation", parents=[common])
+    p.add_argument("--deep", action="store_true", help="démarre les applications pour tester la connexion")
+    p.set_defaults(local=_doctor)
+    top.add_parser("mcp", help="démarre le serveur MCP (stdio)", parents=[common]).set_defaults(local=_mcp)
+
+    p = top.add_parser("connectors", help="état et activation des connecteurs").add_subparsers(
+        dest="sub", metavar="action", required=True
+    )
+    leaf_local(p, "list", "liste les connecteurs", _connectors_list, common)
+    leaf_local(p, "refresh", "détecte à nouveau les applications", _connectors_list, common)
+    for name in ("enable", "disable"):
+        q = leaf_local(p, name, f"{name} un connecteur", _connectors_toggle, common)
+        q.add_argument("id")
+        q.set_defaults(enable=name == "enable")
+    q = leaf_local(
+        p, "read-only", "passe un connecteur en lecture seule (on) ou lecture-écriture (off)", _connectors_ro, common
+    )
+    q.add_argument("id")
+    q.add_argument("state", choices=["on", "off"])
+
+    p = top.add_parser("config", help="configuration utilisateur").add_subparsers(
+        dest="sub", metavar="action", required=True
+    )
+    leaf_local(p, "show", "affiche la configuration", _config_show, common)
+    leaf_local(p, "path", "affiche l'emplacement du fichier", _config_path, common)
+    q = leaf_local(p, "set", "modifie un réglage (connecteur.clé valeur)", _config_set, common)
+    q.add_argument("key")
+    q.add_argument("value")
+    leaf_local(p, "unset", "remet un réglage à sa valeur par défaut", _config_unset, common).add_argument("key")
+    leaf_local(p, "add-dir", "autorise un dossier pour Shrimp'It", _config_add_dir, common).add_argument("folder")
+    leaf_local(p, "remove-dir", "retire un dossier autorisé", _config_remove_dir, common).add_argument("folder")
+    leaf_local(p, "revoke", "désactive un connecteur et efface ses accès", _config_revoke, common).add_argument(
+        "connector"
+    )
+    leaf_local(p, "reset", "efface toute la configuration", _config_reset, common)
+
+    q = leaf(top, "call", "appelle un outil par son nom (équivalent d'un appel MCP)", _call)
+    q.add_argument("tool")
+    q.add_argument("--args", default="{}", help="arguments JSON")
+
+    _shrimpit(top, leaf)
+    _claminder(top, leaf)
+    _octotap(top, leaf)
+    return parser
+
+
+def leaf_local(
+    sub: Any, name: str, help_: str, func: Callable, common: argparse.ArgumentParser
+) -> argparse.ArgumentParser:
+    p = sub.add_parser(name, help=help_, description=help_, parents=[common])
+    p.set_defaults(local=func)
+    return p
+
+
+def _call(ns: argparse.Namespace) -> tuple[str, dict[str, Any], str | None]:
+    try:
+        arguments = json.loads(ns.args)
+    except ValueError as error:
+        raise BridgeError("invalid_input", f"--args is not valid JSON: {error}") from error
+    return ns.tool, arguments, None
+
+
+def _shrimpit(top: Any, leaf: Callable) -> None:
+    group = top.add_parser("shrimpit", help="images : compression, conversion, redimensionnement, agrandissement")
+    sub = group.add_subparsers(dest="sub", metavar="action", required=True)
+
+    def batch(
+        name: str, help_: str, tool: str, extra: Callable[[argparse.ArgumentParser], None], names: tuple[str, ...]
+    ):
+        def build(ns: argparse.Namespace):
+            arguments: dict[str, Any] = {"inputs": _abs(ns.inputs)}
+            if ns.output_dir:
+                arguments["output_dir"] = str(Path(ns.output_dir).resolve())
+            if ns.recursive:
+                arguments["recursive"] = True
+            _put(arguments, ns, *names)
+            return tool, arguments, "shrimpit"
+
+        p = leaf(sub, name, help_, build)
+        p.add_argument("inputs", nargs="+", metavar="fichier", help="fichiers ou dossiers")
+        p.add_argument("-o", "--output-dir", help="dossier des résultats")
+        p.add_argument("-r", "--recursive", action="store_true", help="inclut les sous-dossiers")
+        p.add_argument(
+            "--allow-dir", action="append", default=[], help="dossier autorisé pour cette commande seulement"
+        )
+        extra(p)
+
+    def fmt(p, required=False):
+        p.add_argument("--format", dest="output_format", required=required, help="jpeg, png ou webp")
+
+    batch("compress", "allège des images", "shrimpit_compress_images",
+          lambda p: (fmt(p), p.add_argument("--quality", type=int)), ("output_format", "quality"))  # fmt: skip
+    batch("convert", "convertit des images", "shrimpit_convert_images",
+          lambda p: (fmt(p, True), p.add_argument("--quality", type=int)), ("output_format", "quality"))  # fmt: skip
+
+    def resize_opts(p):
+        p.add_argument("--width", type=int, required=True)
+        p.add_argument("--height", type=int)
+        p.add_argument("--no-keep-ratio", dest="keep_ratio", action="store_false", default=None)
+        p.add_argument("--mode", choices=["photo", "illustration"])
+        p.add_argument("--quality", type=int)
+        fmt(p)
+
+    batch("resize", "agrandit à une largeur/hauteur", "shrimpit_resize_images", resize_opts,
+          ("width", "height", "keep_ratio", "mode", "quality", "output_format"))  # fmt: skip
+
+    def upscale_opts(p):
+        p.add_argument("--scale", type=int, choices=[2, 3, 4])
+        p.add_argument("--mode", choices=["photo", "illustration", "pixel_art"])
+        p.add_argument("--quality", type=int)
+        p.add_argument("--no-sharpen", dest="sharpen", action="store_false", default=None)
+        fmt(p)
+
+    batch("upscale", "agrandit 2x à 4x", "shrimpit_upscale_images", upscale_opts,
+          ("scale", "mode", "quality", "sharpen", "output_format"))  # fmt: skip
+    leaf(sub, "info", "dossiers autorisés, formats et limites", lambda ns: ("shrimpit_info", {}, "shrimpit"))
+
+
+def _claminder(top: Any, leaf: Callable) -> None:
+    group = top.add_parser("claminder", help="tâches, planning, anniversaires, checklists")
+    sub = group.add_subparsers(dest="sub", metavar="action", required=True)
+    cid = "claminder"
+    leaf(sub, "context", "date, fuseau, étiquettes, mode d'écriture", lambda ns: ("claminder_context", {}, cid))
+    tasks = sub.add_parser("tasks", help="consulter les tâches").add_subparsers(
+        dest="action", metavar="action", required=True
+    )
+
+    def search(ns: argparse.Namespace):
+        arguments: dict[str, Any] = {"limit": ns.limit, "offset": ns.offset}
+        if getattr(ns, "query", ""):
+            arguments["query"] = ns.query
+        for name in ("tags", "priorities", "statuses"):
+            if getattr(ns, name):
+                arguments[name] = getattr(ns, name)
+        _put(arguments, ns, "view", "fields")
+        if ns.include_archived:
+            arguments["include_archived"] = True
+        return "claminder_search_tasks", arguments, cid
+
+    def filters(p):
+        p.add_argument("--tag", dest="tags", action="append")
+        p.add_argument("--priority", dest="priorities", action="append")
+        p.add_argument("--status", dest="statuses", action="append")
+        p.add_argument("--view")
+        p.add_argument("--fields", type=lambda s: s.split(","))
+        p.add_argument("--include-archived", action="store_true")
+        p.add_argument("--limit", type=int, default=20)
+        p.add_argument("--offset", type=int, default=0)
+
+    filters(leaf(tasks, "list", "liste les tâches", search))
+    q = leaf(tasks, "search", "cherche des tâches", search)
+    q.add_argument("query")
+    filters(q)
+    q = leaf(tasks, "get", "détail de tâches par identifiant",
+             lambda ns: ("claminder_get_tasks", {"ids": ns.ids, **({"fields": ns.fields} if ns.fields else {})}, cid))  # fmt: skip
+    q.add_argument("ids", nargs="+")
+    q.add_argument("--fields", type=lambda s: s.split(","))
+    q = leaf(sub, "plan", "planning d'une journée", lambda ns: ("claminder_get_day_plan", {"date": ns.date or ""}, cid))
+    q.add_argument("date", nargs="?", help="AAAA-MM-JJ, par défaut aujourd'hui")
+    q = leaf(sub, "birthdays", "anniversaires",
+             lambda ns: ("claminder_list_birthdays", {k: v for k, v in (("query", ns.query), ("start", ns.start), ("end", ns.end)) if v}, cid))  # fmt: skip
+    q.add_argument("--query", default="")
+    q.add_argument("--start")
+    q.add_argument("--end")
+    q = leaf(sub, "checklists", "checklists",
+             lambda ns: ("claminder_list_checklists", {"checklist": ns.checklist} if ns.checklist else {}, cid))  # fmt: skip
+    q.add_argument("checklist", nargs="?", default="")
+    leaf(sub, "trash", "corbeille", lambda ns: ("claminder_list_trash", {}, cid))
+    leaf(sub, "proposals", "propositions en attente",
+         lambda ns: ("claminder_list_proposals", {"status": ns.status}, cid)).add_argument("--status", default="pending")  # fmt: skip
+
+    def propose(ns: argparse.Namespace):
+        data = _json_arg(ns.file)
+        arguments = {"operations": data["operations"] if isinstance(data, dict) else data, "source": "other"}
+        if isinstance(data, dict) and data.get("summary") and not ns.summary:
+            ns.summary = data["summary"]
+        _put(arguments, ns, "summary", "idempotency_key")
+        return "claminder_propose_changes", arguments, cid
+
+    q = leaf(sub, "propose", "prépare un lot de modifications (rien n'est appliqué)", propose)
+    q.add_argument("file", help="JSON : liste d'opérations ou {operations, summary} ('-' = stdin)")
+    q.add_argument("--summary")
+    q.add_argument("--idempotency-key")
+
+    def apply(ns: argparse.Namespace):
+        if not ns.yes:
+            if not sys.stdin.isatty():
+                raise BridgeError("usage", "Applying a batch needs --yes (no terminal to ask you).")
+            if input(f"Apply batch {ns.batch} ({ns.selection})? [y/N] ").strip().lower() not in (
+                "y",
+                "yes",
+                "o",
+                "oui",
+            ):
+                raise BridgeError("usage", "Cancelled.")
+        return "claminder_apply_proposal", {"batch": ns.batch, "selection": ns.selection}, cid
+
+    q = leaf(sub, "apply", "applique un lot proposé, après votre accord", apply)
+    q.add_argument("batch")
+    q.add_argument("--selection", default="tout", help="'tout', 'tout sauf 2', '1 et 3'…")
+    q.add_argument("--yes", action="store_true", help="ne demande pas de confirmation")
+
+
+def _octotap(top: Any, leaf: Callable) -> None:
+    group = top.add_parser("octotap", help="macros : concevoir et valider des fichiers pour OctoTap")
+    macros = group.add_subparsers(dest="sub", metavar="groupe", required=True).add_parser(
+        "macros", help="fichiers de macros"
+    )
+    sub = macros.add_subparsers(dest="action", metavar="action", required=True)
+    cid = "octotap"
+    leaf(sub, "list", "macros de l'espace de travail", lambda ns: ("octotap_list_macros", {}, cid))
+    leaf(sub, "get", "lit une macro", lambda ns: ("octotap_get_macro", {"file": ns.file}, cid)).add_argument("file")
+    q = leaf(sub, "validate", "valide un fichier JSON avec les règles d'OctoTap",
+             lambda ns: ("octotap_validate_macro", {"macro": _json_arg(ns.path)}, cid))  # fmt: skip
+    q.add_argument("path", help="fichier JSON ('-' = stdin)")
+
+    def save(ns: argparse.Namespace):
+        arguments: dict[str, Any] = {"macro": _json_arg(ns.path), "overwrite": ns.overwrite, "confirm": ns.confirm}
+        _put(arguments, ns, "file")
+        if ns.delay_ms is not None:
+            arguments["delay_between_actions_ms"] = ns.delay_ms
+        return "octotap_save_macro", arguments, cid
+
+    q = leaf(sub, "save", "enregistre la macro dans l'espace de travail (aperçu sans --confirm)", save)
+    q.add_argument("path", help="fichier JSON ('-' = stdin)")
+    q.add_argument("--file", help="nom du fichier de sortie")
+    q.add_argument("--delay-ms", type=float, help="pause fixe entre les actions")
+    q.add_argument("--overwrite", action="store_true")
+    q.add_argument("--confirm", "--yes", action="store_true", help="écrit réellement le fichier")
+    q = leaf(sub, "duplicate", "duplique une macro",
+             lambda ns: ("octotap_duplicate_macro", {"file": ns.file, "new_name": ns.new_name, "confirm": ns.confirm}, cid))  # fmt: skip
+    q.add_argument("file")
+    q.add_argument("new_name")
+    q.add_argument("--confirm", "--yes", action="store_true")
+    q = leaf(sub, "export", "regroupe des macros dans un fichier d'export OctoTap",
+             lambda ns: ("octotap_export_macros", {"file": ns.out, "confirm": ns.confirm, **({"files": ns.files} if ns.files else {})}, cid))  # fmt: skip
+    q.add_argument("files", nargs="*")
+    q.add_argument("--out", default="export")
+    q.add_argument("--confirm", "--yes", action="store_true")
+
+
+# ---------------------------------------------------------------------------------------------- local commands
+
+
+def _save(ns: argparse.Namespace, update: Callable[[cfg.Config], cfg.Config]) -> dict[str, Any]:
+    new = update(cfg.load_config())
+    cfg.save_config(new)
+    return new.model_dump()
+
+
+def _config_show(ns: argparse.Namespace) -> Any:
+    return {"path": str(cfg.config_path()), "exists": cfg.config_path().exists(), **cfg.load_config().model_dump()}
+
+
+def _config_path(ns: argparse.Namespace) -> Any:
+    return {"path": str(cfg.config_path())}
+
+
+def _config_set(ns: argparse.Namespace) -> Any:
+    return _save(ns, lambda c: cfg.set_value(c, ns.key, ns.value))
+
+
+def _config_unset(ns: argparse.Namespace) -> Any:
+    return _save(ns, lambda c: cfg.unset_value(c, ns.key))
+
+
+def _config_add_dir(ns: argparse.Namespace) -> Any:
+    return _save(ns, lambda c: cfg.add_allowed_dir(c, ns.folder))
+
+
+def _config_remove_dir(ns: argparse.Namespace) -> Any:
+    return _save(ns, lambda c: cfg.remove_allowed_dir(c, ns.folder))
+
+
+def _config_revoke(ns: argparse.Namespace) -> Any:
+    return _save(ns, lambda c: cfg.revoke(c, ns.connector))
+
+
+def _config_reset(ns: argparse.Namespace) -> Any:
+    cfg.save_config(cfg.Config())
+    return cfg.Config().model_dump()
+
+
+def _connectors_toggle(ns: argparse.Namespace) -> Any:
+    return _save(ns, lambda c: cfg.set_value(c, f"{ns.id}.enabled", "true" if ns.enable else "false"))
+
+
+def _connectors_ro(ns: argparse.Namespace) -> Any:
+    return _save(ns, lambda c: cfg.set_value(c, f"{ns.id}.read_only", "true" if ns.state == "on" else "false"))
+
+
+async def _connectors_list(ns: argparse.Namespace) -> Any:
+    bridge = Bridge()
+    try:
+        await bridge.refresh()
+        return bridge.summary()
+    finally:
+        await bridge.aclose()
+
+
+async def _doctor(ns: argparse.Namespace) -> Any:
+    import importlib.metadata as md
+
+    bridge = Bridge()
+    try:
+        await bridge.refresh(deep=ns.deep)
+        try:
+            sdk = md.version("mcp")
+        except md.PackageNotFoundError:
+            sdk = "unknown"
+        report = {
+            "version": reefkit_bridge.__version__,
+            "python": platform.python_version(),
+            "platform": platform.platform(),
+            "frozen": bool(getattr(sys, "frozen", False)),
+            "mcp_sdk": sdk,
+            "config": {
+                "path": str(cfg.config_path()),
+                "exists": cfg.config_path().exists(),
+                "valid": bridge.config_error is None,
+                **({"error": bridge.config_error.message} if bridge.config_error else {}),
+            },  # fmt: skip
+            "launcher_home": str(discovery.launcher_home()) if discovery.launcher_home() else None,
+            "connectors": bridge.summary(),
+        }
+        return report
+    finally:
+        await bridge.aclose()
+
+
+async def _mcp(ns: argparse.Namespace) -> Any:
+    from reefkit_bridge.mcp_server import serve
+
+    await serve()
+    return None
+
+
+# ---------------------------------------------------------------------------------------------- run and render
+
+
+async def _run_tool(ns: argparse.Namespace, tool: str, arguments: dict[str, Any], connector: str | None) -> Any:
+    bridge = Bridge()
+    try:
+        await bridge.refresh(only=connector)
+        context = CallContext(
+            dry_run=getattr(ns, "dry_run", False), extra_dirs=tuple(_abs(getattr(ns, "allow_dir", [])))
+        )
+        return await bridge.call_tool(tool, arguments, context)
+    finally:
+        await bridge.aclose()
+
+
+def render(value: Any, indent: int = 0) -> str:
+    pad = "  " * indent
+    if isinstance(value, dict):
+        lines = []
+        for key, item in value.items():
+            if isinstance(item, list) and item and all(not isinstance(i, dict | list) for i in item):
+                lines.append(f"{pad}{key}: {', '.join(str(i) for i in item)}")
+            elif isinstance(item, dict | list) and item:
+                lines.append(f"{pad}{key}:\n{render(item, indent + 1)}")
+            else:
+                lines.append(
+                    f"{pad}{key}: {json.dumps(item, ensure_ascii=False) if isinstance(item, dict | list) else item}"
+                )
+        return "\n".join(lines)
+    if isinstance(value, list) and all(not isinstance(item, dict | list) for item in value):
+        return pad + ", ".join(str(item) for item in value)
+    if isinstance(value, list):
+        return "\n".join(
+            f"{pad}- " + render(item, indent + 1).lstrip() if isinstance(item, dict | list) else f"{pad}- {item}"
+            for item in value
+        )
+    return f"{pad}{value}"
+
+
+def main(argv: list[str] | None = None) -> int:
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+    setup_logging()
+    ns = build_parser().parse_args(argv)
+    as_json = getattr(ns, "json", False)
+    try:
+        if hasattr(ns, "local"):
+            result = ns.local(ns)
+            if asyncio.iscoroutine(result):
+                result = asyncio.run(result)
+        else:
+            tool, arguments, connector = ns.handler(ns)
+            result = asyncio.run(_run_tool(ns, tool, arguments, connector))
+    except BridgeError as error:
+        if as_json:
+            print(json.dumps({"error": error.to_dict()}, ensure_ascii=False))
+        else:
+            print(f"Error [{error.code}]: {error.message}", file=sys.stderr)
+            if error.hint:
+                print(f"Hint: {error.hint}", file=sys.stderr)
+        return error.exit_code
+    except KeyboardInterrupt:
+        return 130
+    if result is not None:
+        print(json.dumps(result, ensure_ascii=False, indent=2) if as_json else render(result))
+    failed = result.get("failed") if isinstance(result, dict) else None
+    invalid = isinstance(result, dict) and result.get("valid") is False  # a validation that found problems
+    return 1 if invalid or (isinstance(failed, int) and failed > 0) else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

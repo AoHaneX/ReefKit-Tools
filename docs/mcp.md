@@ -1,0 +1,88 @@
+# Serveur MCP
+
+`reefkit-bridge mcp` démarre un serveur MCP en **stdio** : le client le lance, parle sur son entrée et sa sortie
+standard, et il s'arrête avec la session. Aucun port réseau. Seul le protocole passe par la sortie standard ; les
+journaux vont sur la sortie d'erreur.
+
+## Outils
+
+Seuls les outils des applications **disponibles**, **autorisées** et (pour l'écriture) **non en lecture seule** sont
+proposés. Les noms sont préfixés par l'application.
+
+| Outil | Rôle | Écriture |
+| --- | --- | --- |
+| `reefkit_status` | version, état des connecteurs ; `refresh=true` relit la configuration et détecte à nouveau | non |
+| `reefkit_list_connectors` | chaque connecteur : état, version, détail, outils | non |
+| `shrimpit_info` | dossiers autorisés, formats, limites | non |
+| `shrimpit_compress_images` `_convert_images` `_resize_images` `_upscale_images` | traitement d'images (nouveaux fichiers) | oui |
+| `claminder_context` | **à appeler en premier** : date, fuseau, étiquettes, mode d'écriture | non |
+| `claminder_search_tasks` `_get_tasks` `_get_day_plan` `_list_birthdays` `_list_checklists` `_list_trash` `_list_proposals` | consultation | non |
+| `claminder_propose_changes` | prépare un lot numéroté, ne change rien | oui |
+| `claminder_apply_proposal` | applique un lot, après l'accord de l'utilisateur | oui |
+| `octotap_list_macros` `_get_macro` `_validate_macro` | consultation et validation de macros | non |
+| `octotap_save_macro` `_duplicate_macro` `_export_macros` | écriture de fichiers de macros, **seulement avec `confirm=true`** | oui |
+
+Non exposés volontairement : l'export et l'import de masse et le « scan » de conversations de Claminder, la purge et
+les suppressions définitives, toute exécution de macro, toute modification de la configuration.
+
+### Frugalité
+
+- Descriptions courtes ; schémas sans titres superflus ; JSON compact, champs vides retirés.
+- Pagination (`limit`, `offset`) et sélection de champs (`fields`) côté Claminder.
+- Jamais de contenu binaire ni de contenu complet de fichier.
+- Mesure : la liste de **tous** les outils (les 23, rien de masqué) pèse environ 10 800 caractères, soit ≈ 2 700 jetons ;
+  avec Shrimp'It et OctoTap seuls, environ 6 800 caractères.
+
+### Réponses et erreurs
+
+Une réponse réussie contient le JSON compact en texte et en `structuredContent`. Une erreur est un résultat `isError` dont
+le texte est `{"error":{"code","message","hint"}}` ; les codes sont ceux de la [CLI](cli.md#codes-de-sortie)
+(`permission_denied`, `unavailable`, `invalid_input`, `connection_error`, `timeout`, `tool_error`…).
+
+Côté Claminder, un lot préparé n'est pas appliqué : le texte du lot doit être montré à l'utilisateur, et
+`claminder_apply_proposal` n'est appelé qu'après son accord. Si la réponse de `propose_changes` contient
+`auto_applied: true`, Claminder a appliqué lui-même un lot d'ajouts parce que l'utilisateur l'a réglé ainsi : le Bridge
+ne fait que le rapporter.
+
+### Délais, arrêt, actualisation
+
+- Chaque connecteur a un délai par appel (`timeout_s` : 180 s Shrimp'It, 30 s Claminder, 60 s sinon). Un appel trop long
+  est interrompu et son sous-processus est arrêté. Les clients ont aussi leur propre délai : voir leur documentation.
+- Fin de session = arrêt de tous les sous-processus (testé).
+- **Actualisation** : le Bridge relit `config.json` avant chaque requête s'il a changé. Les clients qui reçoivent la
+  notification `tools/list_changed` (testé en mode « handshake » du SDK) la reçoivent ; les autres voient la nouvelle
+  liste à leur prochain `tools/list`. Repli universel : redémarrer le serveur depuis le client.
+- Un outil masqué est aussi **refusé** s'il est appelé (client resté sur une ancienne liste).
+
+## Connecter un client
+
+Dans tous les cas la configuration du client est la même, **sans dossier ni secret** : les permissions sont dans la
+configuration du Bridge. Exemple de chemin : `C:\Users\Jean Dupont\Outils\ReefKit\reefkit-bridge.exe`.
+
+> **Aucun de ces clients n'a été testé avec ReefKit Bridge.** Les formats ci-dessous sont ceux de la documentation de
+> Shrimp'It et de Claminder (mêmes clients, même forme `command` + `args`) ; vérifiez-les dans la documentation actuelle
+> de chaque client. Seul le SDK Python officiel MCP (client, version 2.4.0) a été testé, en mode « handshake » et en mode
+> moderne, sur le serveur Python comme sur l'exécutable compilé.
+
+| Client | Statut | Configuration |
+| --- | --- | --- |
+| SDK Python MCP 2.4.0 | **testé** | `Client(StdioServerParameters(command="reefkit-bridge.exe", args=["mcp"]))` |
+| Claude Code | non testé | `claude mcp add --transport stdio --scope user reefkit -- "C:\…\reefkit-bridge.exe" mcp` |
+| Claude Desktop | non testé | dans `claude_desktop_config.json`, objet `mcpServers` : `"reefkit": {"command": "C:\\…\\reefkit-bridge.exe", "args": ["mcp"]}` |
+| Codex (CLI, IDE) | non testé | `codex mcp add reefkit -- "C:\…\reefkit-bridge.exe" mcp`, ou `[mcp_servers.reefkit]` avec `command` et `args = ['mcp']` dans `config.toml` ; augmenter `tool_timeout_sec` pour les gros lots |
+| Google Antigravity | non testé | entrée `reefkit` dans `mcpServers` du fichier ouvert par *Manage MCP Servers › View raw config* ; `timeoutSeconds` pour les gros lots |
+| Grok Build | **non documenté ici** | aucune documentation vérifiée : si le client accepte un serveur MCP stdio, la forme est `command` + `args: ["mcp"]` |
+| Autres clients MCP | non testé | tout client stdio : commande `reefkit-bridge.exe`, argument `mcp` |
+
+Ne remplacez jamais un fichier de configuration entier : ajoutez la seule entrée `reefkit`. Si vous aviez déjà ajouté
+`shrimpit-mcp` directement à un client, retirez-le pour que l'assistant ne voie pas deux serveurs d'images.
+
+Les clients web (ChatGPT, Claude, Gemini dans un navigateur) n'acceptent que des serveurs MCP distants : le Bridge est un
+programme local et ne leur convient pas.
+
+## Vérifier
+
+1. `reefkit-bridge doctor`.
+2. Dans l'assistant : « Appelle `reefkit_status` » puis « liste les connecteurs ».
+3. Sans client, un test complet de session : `.venv\Scripts\python -m pytest tests\test_mcp_session.py`
+   (avec `REEFKIT_BRIDGE_EXE` pour viser l'exécutable compilé).
