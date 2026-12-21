@@ -1,4 +1,4 @@
-"""The Bridge as a real MCP server: a separate process, a real stdio session, a standard client."""
+"""ReefKit Tools as a real MCP server: a separate process, a real stdio session, a standard client."""
 
 import asyncio
 import json
@@ -9,19 +9,19 @@ import mcp_types as types
 import pytest
 from mcp import Client, StdioServerParameters
 
-from reefkit_bridge import __version__
-from reefkit_bridge.cli import main
-from reefkit_bridge.core import configuration as cfg
+from reefkit_tools import __version__
+from reefkit_tools.cli import main
+from reefkit_tools.core import configuration as cfg
 from tests.conftest import make_config, process_alive, run
 
 
 def server_params(tmp_path) -> StdioServerParameters:
-    env = {"REEFKIT_BRIDGE_HOME": str(tmp_path / "bridge"), "REEFKIT_HOME": str(tmp_path / "launcher"),
+    env = {"REEFKIT_TOOLS_HOME": str(tmp_path / "hub"), "REEFKIT_HOME": str(tmp_path / "launcher"),
            "LOCALAPPDATA": str(tmp_path / "local"), "PYTHONIOENCODING": "utf-8"}  # fmt: skip
-    exe = os.environ.get("REEFKIT_BRIDGE_EXE")  # set it to run this whole file against the compiled executable
+    exe = os.environ.get("REEFKIT_TOOLS_EXE")  # set it to run this whole file against the compiled executable
     if exe:
         return StdioServerParameters(command=exe, args=["mcp"], env=env)
-    return StdioServerParameters(command=sys.executable, args=["-m", "reefkit_bridge", "mcp"], env=env)
+    return StdioServerParameters(command=sys.executable, args=["-m", "reefkit_tools", "mcp"], env=env)
 
 
 def payload(result) -> dict:
@@ -40,7 +40,7 @@ def test_discovery_schemas_results_and_errors_over_a_real_stdio_session(fake_shr
 
     async def scenario():
         async with Client(server_params(tmp_path)) as client:
-            assert client.server_info.name == "reefkit-bridge" and client.server_info.version == __version__
+            assert client.server_info.name == "reefkit-tools" and client.server_info.version == __version__
             tools = {t.name: t for t in (await client.list_tools()).tools}
             assert set(tools) == {
                 "reefkit_status",
@@ -114,7 +114,7 @@ def test_a_child_writing_garbage_on_stdout_cannot_corrupt_the_bridge_stream(fake
         async with Client(server_params(tmp_path)) as client:
             result = await client.call_tool("shrimpit_compress_images", {"inputs": [str(folder / "a.png")]})
             assert not result.is_error or payload(result)["error"]["code"] == "connection_error"
-            assert not (await client.call_tool("reefkit_status", {})).is_error  # the Bridge itself is unharmed
+            assert not (await client.call_tool("reefkit_status", {})).is_error  # ReefKit Tools itself is unharmed
 
     run(scenario())
 
@@ -159,7 +159,7 @@ def test_ending_the_session_stops_the_children(fake_shrimpit, tmp_path):
             await client.call_tool("shrimpit_compress_images", {"inputs": [str(folder / "a.png")]})
             pid = int(pidfile.read_text())
             assert process_alive(pid)
-        for _ in range(100):  # the Bridge sees stdin close, then stops its own children
+        for _ in range(100):  # ReefKit Tools sees stdin close, then stops its own children
             if not process_alive(pid):
                 return
             await asyncio.sleep(0.1)

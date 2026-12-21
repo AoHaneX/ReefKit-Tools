@@ -1,7 +1,7 @@
 """Macro documents for OctoTap's importer: parse, validate, make safe, describe.
 
 Validation is OctoTap's own (a vendored snapshot of its pure ``models`` and ``keys`` modules, see
-``vendor/``), so a file accepted here is accepted by OctoTap's importer. The Bridge only ever *describes* actions: it
+``vendor/``), so a file accepted here is accepted by OctoTap's importer. ReefKit Tools only ever *describes* actions: it
 never runs them, never activates a hotkey and never injects input.
 """
 
@@ -11,9 +11,9 @@ import json
 from dataclasses import replace
 from typing import Any
 
-from reefkit_bridge.connectors.octotap.vendor import octotap_keys as keys
-from reefkit_bridge.connectors.octotap.vendor import octotap_models as models
-from reefkit_bridge.core.errors import BridgeError
+from reefkit_tools.connectors.octotap.vendor import octotap_keys as keys
+from reefkit_tools.connectors.octotap.vendor import octotap_models as models
+from reefkit_tools.core.errors import ToolsError
 
 EXPORT_FORMAT = "octotap.macros"
 SCHEMA_VERSION = 1
@@ -24,27 +24,27 @@ SUFFIX = ".octotap.json"
 def parse_document(data: Any) -> list[dict[str, Any]]:
     """A single macro object, or an export document ``{"format": "octotap.macros", "version": 1, "macros": [...]}``."""
     if not isinstance(data, dict):
-        raise BridgeError("invalid_input", "Expected a macro object or an OctoTap macro export.")
+        raise ToolsError("invalid_input", "Expected a macro object or an OctoTap macro export.")
     if "macros" in data:
         if data.get("format") != EXPORT_FORMAT:
-            raise BridgeError("invalid_input", f'Not an OctoTap macro export (format must be "{EXPORT_FORMAT}").')
+            raise ToolsError("invalid_input", f'Not an OctoTap macro export (format must be "{EXPORT_FORMAT}").')
         version = data.get("version")
         if not isinstance(version, int) or version > SCHEMA_VERSION:
-            raise BridgeError("invalid_input", f"Unsupported export version {version!r} (supported: {SCHEMA_VERSION}).")
+            raise ToolsError("invalid_input", f"Unsupported export version {version!r} (supported: {SCHEMA_VERSION}).")
         macros = data["macros"]
         if not isinstance(macros, list) or not 1 <= len(macros) <= models.DEFAULT_LIMITS.max_macros_per_import:
-            raise BridgeError("invalid_input", "The export must hold between 1 and 500 macros.")
+            raise ToolsError("invalid_input", "The export must hold between 1 and 500 macros.")
         return macros
     return [data]
 
 
 def read_text(text: str) -> list[dict[str, Any]]:
     if len(text.encode("utf-8")) > MAX_BYTES:
-        raise BridgeError("invalid_input", "The file is too large to be a macro export.")
+        raise ToolsError("invalid_input", "The file is too large to be a macro export.")
     try:
         return parse_document(json.loads(text))
     except ValueError as error:
-        raise BridgeError("invalid_input", f"Not valid JSON: {error}") from error
+        raise ToolsError("invalid_input", f"Not valid JSON: {error}") from error
 
 
 def build(raw: Any, *, delay_between_ms: float | None = None) -> tuple[models.Macro, list[str], list[str]]:

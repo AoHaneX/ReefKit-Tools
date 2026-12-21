@@ -1,7 +1,7 @@
 """OctoTap: design macro definitions as JSON files that OctoTap's own importer accepts.
 
 OctoTap has no headless interface yet, so this connector never talks to the application: it validates macros with
-OctoTap's own rules and writes ``*.octotap.json`` files into a Bridge workspace folder. The user imports them from
+OctoTap's own rules and writes ``*.octotap.json`` files into a Hub workspace folder. The user imports them from
 OctoTap. Nothing is ever executed, no shortcut is activated, OctoTap's data folder and active profile are never
 touched, and every write needs ``confirm=true`` after the preview has been shown.
 """
@@ -16,12 +16,12 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from reefkit_bridge.connectors.base import CallContext, Connector, Status, ToolSpec
-from reefkit_bridge.connectors.octotap import macros
-from reefkit_bridge.connectors.octotap.vendor import octotap_models as models
-from reefkit_bridge.core import discovery
-from reefkit_bridge.core.configuration import OctotapConfig, bridge_home
-from reefkit_bridge.core.errors import BridgeError
+from reefkit_tools.connectors.base import CallContext, Connector, Status, ToolSpec
+from reefkit_tools.connectors.octotap import macros
+from reefkit_tools.connectors.octotap.vendor import octotap_models as models
+from reefkit_tools.core import discovery
+from reefkit_tools.core.configuration import OctotapConfig, tools_home
+from reefkit_tools.core.errors import ToolsError
 
 _NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._ -]{0,100}$")
 
@@ -83,7 +83,7 @@ class OctotapConnector(Connector):
 
     @property
     def workspace(self) -> Path:
-        return Path(self.config.workspace) if self.config.workspace else bridge_home() / "octotap" / "macros"
+        return Path(self.config.workspace) if self.config.workspace else tools_home() / "octotap" / "macros"
 
     async def probe(self, deep: bool = False) -> Status:
         if self.config.workspace and not Path(self.config.workspace).is_absolute():
@@ -128,15 +128,15 @@ class OctotapConnector(Connector):
     def _path(self, name: str, folder: Path | None = None) -> Path:
         folder = folder or self.workspace
         if not _NAME.match(name) or ".." in name:
-            raise BridgeError("invalid_input", f"Invalid file name {name!r}: letters, digits, space, . _ - only.")
+            raise ToolsError("invalid_input", f"Invalid file name {name!r}: letters, digits, space, . _ - only.")
         return folder / (name if name.endswith(macros.SUFFIX) else name + macros.SUFFIX)
 
     def _read(self, name: str) -> list[dict[str, Any]]:
         path = self._path(name)
         if not path.is_file():
-            raise BridgeError("invalid_input", f"No such macro file in the workspace: {name}")
+            raise ToolsError("invalid_input", f"No such macro file in the workspace: {name}")
         if path.stat().st_size > macros.MAX_BYTES:
-            raise BridgeError("invalid_input", f"{name} is too large to be a macro file.")
+            raise ToolsError("invalid_input", f"{name} is too large to be a macro file.")
         return macros.read_text(path.read_text(encoding="utf-8"))
 
     @staticmethod
@@ -159,7 +159,7 @@ class OctotapConnector(Connector):
             try:
                 names = [m.get("name", "?") if isinstance(m, dict) else "?" for m in self._read(path.name)]
                 files.append({"file": path.name, "macros": names})
-            except BridgeError as error:
+            except ToolsError as error:
                 files.append({"file": path.name, "error": error.message})
         return {"workspace": str(self.workspace), "files": files}
 
@@ -172,7 +172,7 @@ class OctotapConnector(Connector):
 
     async def _validate(self, params: ValidateParams, context: CallContext) -> dict[str, Any]:
         if (params.macro is None) == (params.file is None):
-            raise BridgeError("invalid_input", "Give exactly one of macro or file.")
+            raise ToolsError("invalid_input", "Give exactly one of macro or file.")
         raws = macros.parse_document(params.macro) if params.macro is not None else self._read(params.file or "")
         results = []
         for raw in raws:
@@ -191,7 +191,7 @@ class OctotapConnector(Connector):
             macro, problems, warnings = macros.build(raw, delay_between_ms=delay)
             if problems:
                 shown = "; ".join(problems[:8]) + (f" (+{len(problems) - 8} more)" if len(problems) > 8 else "")
-                raise BridgeError(
+                raise ToolsError(
                     "invalid_input", f"Invalid macro {raw.get('name', '?') if isinstance(raw, dict) else '?'}: {shown}"
                 )
             prepared.append((macro, {**macros.describe(macro), **({"warnings": warnings} if warnings else {})}))
@@ -216,13 +216,13 @@ class OctotapConnector(Connector):
     async def _save(self, params: SaveParams, context: CallContext) -> dict[str, Any]:
         raws = macros.parse_document(params.macro)
         if params.file and len(raws) > 1:
-            raise BridgeError("invalid_input", "file can only be set when saving a single macro.")
+            raise ToolsError("invalid_input", "file can only be set when saving a single macro.")
         prepared = self._prepare(raws, params.delay_between_actions_ms)
         plan, texts = [], {}
         for macro, preview in prepared:
             path = self._path(params.file if params.file is not None else self._slug(macro.name))
             if path.exists() and not params.overwrite:
-                raise BridgeError("invalid_input", f"{path.name} already exists: pass overwrite=true to replace it.")
+                raise ToolsError("invalid_input", f"{path.name} already exists: pass overwrite=true to replace it.")
             plan.append((path, macro, preview))
             texts[path] = macros.to_export([macro])
         return self._commit(plan, params.confirm, context, texts)
@@ -230,7 +230,7 @@ class OctotapConnector(Connector):
     async def _duplicate(self, params: DuplicateParams, context: CallContext) -> dict[str, Any]:
         raws = self._read(params.file)
         if len(raws) != 1:
-            raise BridgeError(
+            raise ToolsError(
                 "invalid_input", f"{params.file} holds {len(raws)} macros: only a single-macro file can be duplicated."
             )
         macro, _ = self._prepare(raws)[0]
@@ -238,19 +238,19 @@ class OctotapConnector(Connector):
         macro.id, macro.created, macro.updated = models.new_id(), models.now_iso(), models.now_iso()
         path = self._path(self._slug(params.new_name))
         if path.exists():
-            raise BridgeError("invalid_input", f"{path.name} already exists.")
+            raise ToolsError("invalid_input", f"{path.name} already exists.")
         return self._commit([(path, macro, macros.describe(macro))], params.confirm, context,
                             {path: macros.to_export([macro])})  # fmt: skip
 
     async def _export(self, params: ExportParams, context: CallContext) -> dict[str, Any]:
         names = params.files or [p.name for p in sorted(self.workspace.glob(f"*{macros.SUFFIX}"))]
         if not names:
-            raise BridgeError("invalid_input", "No macro file to export.")
+            raise ToolsError("invalid_input", "No macro file to export.")
         raws = [raw for name in names for raw in self._read(name)]
         prepared = self._prepare(raws)
         path = self._path(params.file, self.workspace / "exports")
         if path.exists():
-            raise BridgeError("invalid_input", f"{path.name} already exists in exports.")
+            raise ToolsError("invalid_input", f"{path.name} already exists in exports.")
         text = macros.to_export([m for m, _ in prepared])
         plan = [(path, prepared[0][0], {"macros": len(prepared), "names": [m.name for m, _ in prepared]})]
         return self._commit(plan, params.confirm, context, {path: text})

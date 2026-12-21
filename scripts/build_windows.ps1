@@ -3,18 +3,18 @@
 $ErrorActionPreference = "Stop"
 Set-Location (Split-Path $PSScriptRoot -Parent)
 $python = ".\.venv\Scripts\python.exe"
-$version = (& $python -c "import reefkit_bridge; print(reefkit_bridge.__version__)").Trim()
-$name = "ReefKitBridge-v$version-win64"
+$version = (& $python -c "import reefkit_tools; print(reefkit_tools.__version__)").Trim()
+$name = "ReefKitTools-v$version-win64"
 
 Remove-Item -Recurse -Force build, dist, release -ErrorAction SilentlyContinue
-& $python -m PyInstaller --noconfirm --clean --onefile --console --name reefkit-bridge --specpath build `
-    --paths src --collect-submodules reefkit_bridge --collect-submodules mcp.server --collect-submodules mcp.client --collect-submodules mcp.shared `
+& $python -m PyInstaller --noconfirm --clean --onefile --console --name reefkit-tools --specpath build `
+    --paths src --collect-submodules reefkit_tools --collect-submodules mcp.server --collect-submodules mcp.client --collect-submodules mcp.shared `
     --copy-metadata mcp --copy-metadata mcp_types `
     packaging\entry.py
 if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
 New-Item -ItemType Directory release | Out-Null
-Copy-Item dist\reefkit-bridge.exe release\
+Copy-Item dist\reefkit-tools.exe release\
 Copy-Item README.md, LICENSE -Destination release\ -ErrorAction SilentlyContinue
 Compress-Archive -Path release\* -DestinationPath "release\$name.zip"
 $hash = (Get-FileHash "release\$name.zip" -Algorithm SHA256).Hash.ToLower()

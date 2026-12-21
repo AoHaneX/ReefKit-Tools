@@ -32,7 +32,7 @@ def batch(operation: str, inputs: list[str], suffix: str, **extra: Any) -> dict[
     if args.mode == "slow":
         time.sleep(30)
     if args.mode == "noisy":
-        print("garbage on stdout from a misbehaving child")  # must never reach the Bridge's own stdout
+        print("garbage on stdout from a misbehaving child")  # must never reach ReefKit Tools's own stdout
     return {
         "operation": operation,
         "total": len(inputs),

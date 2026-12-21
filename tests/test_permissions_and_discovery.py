@@ -4,9 +4,9 @@ import sys
 
 import pytest
 
-from reefkit_bridge.core import discovery
-from reefkit_bridge.core.errors import BridgeError
-from reefkit_bridge.core.permissions import resolve_inside
+from reefkit_tools.core import discovery
+from reefkit_tools.core.errors import ToolsError
+from reefkit_tools.core.permissions import resolve_inside
 
 
 def test_inside_outside_relative_and_traversal(tmp_path):
@@ -21,7 +21,7 @@ def test_inside_outside_relative_and_traversal(tmp_path):
         ("", "invalid_input"),
         ("bad\0name", "invalid_input"),
     ]:
-        with pytest.raises(BridgeError) as error:
+        with pytest.raises(ToolsError) as error:
             resolve_inside(bad, [str(allowed)])
         assert error.value.code == code
 
@@ -34,7 +34,7 @@ def test_a_link_cannot_lead_out_of_an_allowed_folder(tmp_path):
         os.symlink(outside, allowed / "link", target_is_directory=True)
     except OSError:
         pytest.skip("symlinks need a privilege on this machine")
-    with pytest.raises(BridgeError):
+    with pytest.raises(ToolsError):
         resolve_inside(str(allowed / "link" / "a.png"), [str(allowed)])
 
 

@@ -1,4 +1,4 @@
-"""Keeps the vendored OctoTap snapshot honest and proves OctoTap's own importer accepts what the Bridge writes.
+"""Keeps the vendored OctoTap snapshot honest and proves OctoTap's own importer accepts what ReefKit Tools writes.
 
 Skipped when the sibling OctoTap checkout (with its virtualenv) is absent. OctoTap runs with a FakeBackend and a
 temporary OCTOTAP_DATA_DIR: no real input is injected and no profile is touched.
@@ -12,13 +12,13 @@ from pathlib import Path
 
 import pytest
 
-from reefkit_bridge.connectors.octotap import macros
-from reefkit_bridge.core.configuration import bridge_home
-from reefkit_bridge.core.registry import Bridge
+from reefkit_tools.connectors.octotap import macros
+from reefkit_tools.core.configuration import tools_home
+from reefkit_tools.core.registry import Hub
 from tests.conftest import run
 from tests.test_octotap import SERIES
 
-SOURCE = Path(__file__).resolve().parents[3] / "OctoTap"
+SOURCE = Path(__file__).resolve().parents[3] / "apps" / "OctoTap"
 PYTHON = SOURCE / ".venv" / "Scripts" / "python.exe"
 VENDOR = Path(macros.__file__).parent / "vendor"
 pytestmark = [
@@ -57,14 +57,12 @@ def test_vendored_snapshot_matches_octotap_sources():
 @pytest.mark.skipif(not PYTHON.exists(), reason="OctoTap virtualenv not found")
 def test_octotap_importer_accepts_what_the_bridge_writes(tmp_path):
     async def write():
-        bridge = Bridge()
-        await bridge.refresh()
-        await bridge.call_tool(
-            "octotap_save_macro", {"macro": SERIES, "delay_between_actions_ms": 2000, "confirm": True}
-        )
+        hub = Hub()
+        await hub.refresh()
+        await hub.call_tool("octotap_save_macro", {"macro": SERIES, "delay_between_actions_ms": 2000, "confirm": True})
 
     run(write())
-    produced = bridge_home() / "octotap" / "macros" / "open-then-save.octotap.json"
+    produced = tools_home() / "octotap" / "macros" / "open-then-save.octotap.json"
     env = {"SYSTEMROOT": "C:/Windows", "PYTHONPATH": str(SOURCE / "src"), "PYTHONDONTWRITEBYTECODE": "1",
            "OCTOTAP_DATA_DIR": str(tmp_path / "octotap-data"), "QT_QPA_PLATFORM": "offscreen"}  # fmt: skip
     done = subprocess.run(

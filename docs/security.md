@@ -1,6 +1,6 @@
 # Sécurité
 
-Le Bridge donne à un assistant IA un accès **volontairement étroit** à vos applications. Ce document dit ce qui est
+ReefKit Tools donne à un assistant IA un accès **volontairement étroit** à vos applications. Ce document dit ce qui est
 garanti (et testé), ce qui ne l'est pas, et qui décide de quoi.
 
 ## Qui décide
@@ -26,7 +26,7 @@ fichier arbitraire. Un assistant ne peut donc pas élargir ses propres droits.
   écrasé en silence.
 - **Aucun secret** : le jeton Claminder n'est ni enregistré (aucune clé de configuration ne peut le contenir), ni journalisé
   (filtre sur `clm_…`, `Bearer …`), ni renvoyé dans une sortie CLI ou MCP, ni dans un message d'erreur.
-- **stdout propre** : la sortie standard du Bridge ne porte que le protocole ; même un sous-processus qui écrit n'importe
+- **stdout propre** : la sortie standard de ReefKit Tools ne porte que le protocole ; même un sous-processus qui écrit n'importe
   quoi sur la sienne ne peut pas la corrompre.
 - **Pas de code découvert** : la liste des connecteurs est dans le programme ; une application détectée est seulement
   *lancée* comme programme séparé, jamais importée.
@@ -37,18 +37,18 @@ fichier arbitraire. Un assistant ne peut donc pas élargir ses propres droits.
 
 - Le jeton (préfixe `clm_`) est lu dans la variable d'environnement dont le **nom** est `claminder.token_env`
   (`CLAMINDER_MCP_TOKEN` par défaut). Une variable d'environnement est visible des processus lancés par le même compte
-  Windows : c'est le niveau de protection de la plupart des clients MCP. Créez un jeton dédié au Bridge et révoquez-le
+  Windows : c'est le niveau de protection de la plupart des clients MCP. Créez un jeton dédié à ReefKit Tools et révoquez-le
   dans Claminder (*Paramètres › Agents IA*) si besoin.
 - **Écriture désactivée par défaut** (`read_only: true`).
-- Le flux est celui de Claminder : `propose_changes` prépare un lot, `apply_proposal` l'applique. Le Bridge n'appelle jamais
+- Le flux est celui de Claminder : `propose_changes` prépare un lot, `apply_proposal` l'applique. ReefKit Tools n'appelle jamais
   `apply_proposal` de lui-même. **Mais le serveur Claminder ne peut pas vérifier que l'utilisateur a donné son accord** :
   c'est l'assistant qui doit le demander (consigne dans les descriptions des outils). Gardez la lecture seule si vous ne
   faites pas confiance à votre assistant sur ce point, ou utilisez la CLI (`claminder apply` demande confirmation).
-- Le Bridge n'accède jamais aux bases de données et ne contourne aucun service de Claminder.
+- ReefKit Tools n'accède jamais aux bases de données et ne contourne aucun service de Claminder.
 
-## OctoTap : ce que le Bridge empêche et ce qu'il ne peut pas
+## OctoTap : ce que ReefKit Tools empêche et ce qu'il ne peut pas
 
-Le Bridge n'exécute **jamais** de macro, n'active aucun raccourci (un déclencheur est remis à « manuel »), n'envoie aucun
+ReefKit Tools n'exécute **jamais** de macro, n'active aucun raccourci (un déclencheur est remis à « manuel »), n'envoie aucun
 événement clavier ou souris, n'écrit pas dans les données d'OctoTap et ne touche pas au profil actif. Toute écriture
 (même dans son dossier) exige `confirm=true` après un aperçu. Il refuse en plus la touche Windows et les raccourcis
 système (Alt+F4, Ctrl+Alt+Suppr…) dans les actions, ce qu'OctoTap ne vérifie que pour les raccourcis de déclenchement.
@@ -69,5 +69,5 @@ OctoTap : lisez l'aperçu et les avertissements (cible « fenêtre active », ab
   programme lancé). C'est le même niveau de confiance que le profil lui-même.
 - L'exécutable n'est pas signé numériquement (SmartScreen).
 - Les journaux des applications pilotées (`logs\`) contiennent ce que ces applications écrivent sur leur sortie d'erreur
-  (par exemple des chemins de fichiers) ; le Bridge ne les filtre pas.
+  (par exemple des chemins de fichiers) ; ReefKit Tools ne les filtre pas.
 - OAuth de Claminder (connexion distante par navigateur) n'est pas pris en charge : seul le jeton statique l'est.

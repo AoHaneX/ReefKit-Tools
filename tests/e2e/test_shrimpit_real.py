@@ -9,11 +9,11 @@ from pathlib import Path
 
 import pytest
 
-from reefkit_bridge.core.errors import BridgeError
-from reefkit_bridge.core.registry import Bridge
+from reefkit_tools.core.errors import ToolsError
+from reefkit_tools.core.registry import Hub
 from tests.conftest import make_config, run
 
-ROOT = Path(__file__).resolve().parents[3] / "Shrimpit"
+ROOT = Path(__file__).resolve().parents[3] / "apps" / "Shrimpit"
 PYTHON = ROOT / ".venv" / "Scripts" / "python.exe"
 pytestmark = [pytest.mark.e2e, pytest.mark.skipif(not PYTHON.exists(), reason="Shrimp'It checkout not found")]
 
@@ -41,26 +41,26 @@ def test_every_image_tool_through_the_real_server(tmp_path):
     )
 
     async def scenario():
-        bridge = Bridge(config)
-        await bridge.refresh(deep=True)
-        row = next(r for r in bridge.summary() if r["id"] == "shrimpit")
+        hub = Hub(config)
+        await hub.refresh(deep=True)
+        row = next(r for r in hub.summary() if r["id"] == "shrimpit")
         assert row["state"] == "available", row
-        info = await bridge.call_tool("shrimpit_info", {})
+        info = await hub.call_tool("shrimpit_info", {})
         assert info["input_folders"] == [str(folder.resolve())]
         inputs = [str(source)]
         results = [
-            await bridge.call_tool("shrimpit_compress_images", {"inputs": inputs}),
-            await bridge.call_tool("shrimpit_convert_images", {"inputs": inputs, "output_format": "webp"}),
-            await bridge.call_tool("shrimpit_resize_images", {"inputs": inputs, "width": 128}),
-            await bridge.call_tool("shrimpit_upscale_images", {"inputs": inputs, "scale": 2, "mode": "pixel_art"}),
+            await hub.call_tool("shrimpit_compress_images", {"inputs": inputs}),
+            await hub.call_tool("shrimpit_convert_images", {"inputs": inputs, "output_format": "webp"}),
+            await hub.call_tool("shrimpit_resize_images", {"inputs": inputs, "width": 128}),
+            await hub.call_tool("shrimpit_upscale_images", {"inputs": inputs, "scale": 2, "mode": "pixel_art"}),
         ]
         assert [r["succeeded"] for r in results] == [1, 1, 1, 1], results
         for result in results:
             assert Path(result["results"][0]["output"]).is_file()
         assert hashlib.sha256(source.read_bytes()).hexdigest() == original  # originals are never modified
-        with pytest.raises(BridgeError) as error:
-            await bridge.call_tool("shrimpit_compress_images", {"inputs": [str(tmp_path / "outside.png")]})
+        with pytest.raises(ToolsError) as error:
+            await hub.call_tool("shrimpit_compress_images", {"inputs": [str(tmp_path / "outside.png")]})
         assert error.value.code == "permission_denied"
-        await bridge.aclose()
+        await hub.aclose()
 
     run(scenario())

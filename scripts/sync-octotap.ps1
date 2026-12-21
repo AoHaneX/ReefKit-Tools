@@ -3,7 +3,7 @@
 param([string]$Source = "..\OctoTap")
 $ErrorActionPreference = "Stop"
 Set-Location (Split-Path $PSScriptRoot -Parent)
-$vendor = "src\reefkit_bridge\connectors\octotap\vendor"
+$vendor = "src\reefkit_tools\connectors\octotap\vendor"
 $package = Join-Path $Source "src\octotap"
 $version = (Select-String -Path (Join-Path $package "__init__.py") -Pattern '__version__ = "(.+)"').Matches[0].Groups[1].Value
 $header = "# Vendored snapshot of OctoTap $version (MIT) src/octotap/{0}.py -- do not edit; run scripts/sync-octotap.ps1."

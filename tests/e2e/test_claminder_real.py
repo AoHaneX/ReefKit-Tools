@@ -11,12 +11,12 @@ from pathlib import Path
 
 import pytest
 
-from reefkit_bridge.core.configuration import Config
-from reefkit_bridge.core.errors import BridgeError
-from reefkit_bridge.core.registry import Bridge
+from reefkit_tools.core.configuration import Config
+from reefkit_tools.core.errors import ToolsError
+from reefkit_tools.core.registry import Hub
 from tests.conftest import run
 
-ROOT = Path(__file__).resolve().parents[3] / "Claminder"
+ROOT = Path(__file__).resolve().parents[3] / "apps" / "Claminder"
 PYTHON = ROOT / ".venv" / "Scripts" / "python.exe"
 pytestmark = [pytest.mark.e2e, pytest.mark.skipif(not PYTHON.exists(), reason="Claminder checkout not found")]
 
@@ -30,12 +30,12 @@ import django
 django.setup()
 from django.contrib.auth import get_user_model
 from claminder.server.core.models import ApiToken
-sys.stdout.write(ApiToken.issue(get_user_model().objects.get(username="demo"), "Bridge test", "connector")[1])
+sys.stdout.write(ApiToken.issue(get_user_model().objects.get(username="demo"), "Hub test", "connector")[1])
 """
 
 
 @pytest.fixture
-def bridge(tmp_path, monkeypatch):
+def hub(tmp_path, monkeypatch):
     home = tmp_path / "claminder home"
     home.mkdir()
     env = {"PATH": "", "SYSTEMROOT": "C:/Windows", "CLAMINDER_HOME": str(home), "PYTHONPATH": str(ROOT / "src"),
@@ -50,41 +50,41 @@ def bridge(tmp_path, monkeypatch):
         "command": [str(PYTHON), "-m", "claminder.mcp_server", "--transport", "stdio"]}}})  # fmt: skip
     monkeypatch.setenv("PYTHONPATH", str(ROOT / "src"))
     monkeypatch.setenv("PYTHONDONTWRITEBYTECODE", "1")
-    return Bridge(config)
+    return Hub(config)
 
 
-def test_propose_then_apply_follows_claminders_flow(bridge):
+def test_propose_then_apply_follows_claminders_flow(hub):
     async def scenario():
-        await bridge.refresh(deep=True)
-        row = next(r for r in bridge.summary() if r["id"] == "claminder")
+        await hub.refresh(deep=True)
+        row = next(r for r in hub.summary() if r["id"] == "claminder")
         assert row["state"] == "available" and row["version"], row
-        assert "context_version" in await bridge.call_tool("claminder_context", {})
-        proposal = await bridge.call_tool(
+        assert "context_version" in await hub.call_tool("claminder_context", {})
+        proposal = await hub.call_tool(
             "claminder_propose_changes",
-            {"operations": [{"op": "task.create", "title": "Depuis le Bridge"}], "idempotency_key": "bridge-test:1"},
+            {"operations": [{"op": "task.create", "title": "Depuis le Hub"}], "idempotency_key": "hub-test:1"},
         )
         assert proposal["batch"] and not proposal.get("auto_applied")
-        before = await bridge.call_tool("claminder_search_tasks", {"query": "Bridge", "fields": ["title"]})
+        before = await hub.call_tool("claminder_search_tasks", {"query": "Hub", "fields": ["title"]})
         assert before["count"] == 0  # proposed, nothing created yet
-        missing = await bridge.call_tool("claminder_get_tasks", {"ids": ["ZZZZZZ"]})
+        missing = await hub.call_tool("claminder_get_tasks", {"ids": ["ZZZZZZ"]})
         assert missing["missing"] == ["ZZZZZZ"]
-        applied = await bridge.call_tool("claminder_apply_proposal", {"batch": proposal["batch"]})
+        applied = await hub.call_tool("claminder_apply_proposal", {"batch": proposal["batch"]})
         assert applied["applied"] == 1
-        after = await bridge.call_tool("claminder_search_tasks", {"query": "Bridge", "fields": ["title"]})
-        assert after["items"][0]["title"] == "Depuis le Bridge"
-        await bridge.aclose()
+        after = await hub.call_tool("claminder_search_tasks", {"query": "Hub", "fields": ["title"]})
+        assert after["items"][0]["title"] == "Depuis le Hub"
+        await hub.aclose()
 
     run(scenario())
 
 
-def test_invalid_token_is_a_connection_error_without_leaking_it(bridge, monkeypatch):
+def test_invalid_token_is_a_connection_error_without_leaking_it(hub, monkeypatch):
     async def scenario():
         monkeypatch.setenv("CLAMINDER_MCP_TOKEN", "clm_not-a-valid-token")
-        await bridge.refresh()
-        with pytest.raises(BridgeError) as error:
-            await bridge.call_tool("claminder_context", {})
+        await hub.refresh()
+        with pytest.raises(ToolsError) as error:
+            await hub.call_tool("claminder_context", {})
         assert error.value.code == "connection_error"  # the connector refuses to start
         assert "clm_" not in error.value.message
-        await bridge.aclose()
+        await hub.aclose()
 
     run(scenario())

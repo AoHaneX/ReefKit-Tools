@@ -26,14 +26,14 @@ powershell -NoProfile -File .\scripts\check.ps1 -Fast    # sans les tests e2e
 | session MCP | `test_mcp_session` | un vrai processus, une vraie session stdio avec le client officiel : outils, schémas, erreurs, cohérence avec la CLI, notifications, arrêt |
 | e2e | `tests/e2e/` | contre les **vraies** applications voisines (`../Shrimpit`, `../Claminder`, `../OctoTap`) ; sautés si absentes |
 
-Aucun test ne touche à vos données : `REEFKIT_BRIDGE_HOME`, `REEFKIT_HOME` et `LOCALAPPDATA` sont redirigés vers un
+Aucun test ne touche à vos données : `REEFKIT_TOOLS_HOME`, `REEFKIT_HOME` et `LOCALAPPDATA` sont redirigés vers un
 dossier temporaire, Claminder utilise une base et un jeton fictifs créés à la volée, OctoTap un `FakeBackend` et un
 `OCTOTAP_DATA_DIR` temporaire (le garde-fou d'OctoTap interdit toute injection d'entrée réelle).
 
 Tester l'exécutable compilé : construire, puis
 
 ```powershell
-$env:REEFKIT_BRIDGE_EXE = "$PWD\dist\reefkit-bridge.exe"
+$env:REEFKIT_TOOLS_EXE = "$PWD\dist\reefkit-tools.exe"
 .venv\Scripts\python -m pytest tests\test_mcp_session.py
 ```
 
@@ -43,23 +43,23 @@ $env:REEFKIT_BRIDGE_EXE = "$PWD\dist\reefkit-bridge.exe"
 powershell -NoProfile -File .\scripts\build_windows.ps1
 ```
 
-Produit `release\reefkit-bridge.exe` (un seul fichier, console), `release\ReefKitBridge-vX.Y.Z-win64.zip` (l'exécutable
+Produit `release\reefkit-tools.exe` (un seul fichier, console), `release\ReefKitTools-vX.Y.Z-win64.zip` (l'exécutable
 est à la racine, comme l'attend le launcher) et `release\SHA256SUMS.txt` (`<sha256>  <nom>`, ASCII, fins de ligne LF). La
-version vient de `src/reefkit_bridge/__init__.py`, seule source.
+version vient de `src/reefkit_tools/__init__.py`, seule source.
 
 ## Essayer avec les applications voisines
 
 ```powershell
-reefkit-bridge config set shrimpit.command '["C:\\chemin\\Shrimpit\\.venv\\Scripts\\python.exe", "-m", "shrimpit.mcp_server"]'
-reefkit-bridge config add-dir "$env:TEMP\essai"
+reefkit-tools config set shrimpit.command '["C:\\chemin\\Shrimpit\\.venv\\Scripts\\python.exe", "-m", "shrimpit.mcp_server"]'
+reefkit-tools config add-dir "$env:TEMP\essai"
 ```
 
-Pour un essai sans toucher à votre profil : `$env:REEFKIT_BRIDGE_HOME = "$env:TEMP\bridge-essai"`.
+Pour un essai sans toucher à votre profil : `$env:REEFKIT_TOOLS_HOME = "$env:TEMP\tools-essai"`.
 
 ## Journaux
 
-`REEFKIT_BRIDGE_LOG=debug` active les journaux du Bridge (sortie d'erreur, secrets masqués). Les journaux des applications
-pilotées sont dans `%LOCALAPPDATA%\ReefKit\Bridge\logs\`.
+`REEFKIT_TOOLS_LOG=debug` active les journaux de ReefKit Tools (sortie d'erreur, secrets masqués). Les journaux des applications
+pilotées sont dans `%LOCALAPPDATA%\ReefKit\Tools\logs\`.
 
 ## Mettre à jour les modèles d'OctoTap
 

@@ -8,7 +8,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 
-from reefkit_bridge.core.configuration import ConnectorConfig
+from reefkit_tools.core.configuration import ConnectorConfig
 
 State = Literal["available", "not_installed", "disabled", "not_configured", "incompatible", "connection_error"]
 Permission = Literal["read", "write"]

@@ -1,6 +1,6 @@
 """Shrimp'It: image compression, conversion, resizing and upscaling.
 
-The Bridge does not copy the engine. It runs the ``shrimpit-mcp`` server that Shrimp'It ships, as a child process
+ReefKit Tools does not copy the engine. It runs the ``shrimpit-mcp`` server that Shrimp'It ships, as a child process
 restricted to the folders the user allowed, and forwards typed calls to it. Paths are checked here as well, so a
 mistake in one layer is caught by the other.
 """
@@ -14,12 +14,12 @@ from typing import Annotated, Any, Literal
 from mcp import StdioServerParameters
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
-from reefkit_bridge.connectors.base import CallContext, Connector, Status, ToolSpec
-from reefkit_bridge.core import discovery
-from reefkit_bridge.core.configuration import ShrimpitConfig
-from reefkit_bridge.core.errors import BridgeError
-from reefkit_bridge.core.mcp_client import McpHost
-from reefkit_bridge.core.permissions import resolve_inside
+from reefkit_tools.connectors.base import CallContext, Connector, Status, ToolSpec
+from reefkit_tools.core import discovery
+from reefkit_tools.core.configuration import ShrimpitConfig
+from reefkit_tools.core.errors import ToolsError
+from reefkit_tools.core.mcp_client import McpHost
+from reefkit_tools.core.permissions import resolve_inside
 
 INNO_APP_ID = "{4EA00032-3707-4362-B2D3-699D21C4FA44}"
 MCP_EXE = "shrimpit-mcp.exe"
@@ -112,7 +112,7 @@ class ShrimpitConnector(Connector):
             )
             return Status("not_installed", detail=detail + " Set shrimpit.command to use another location.")
         if not self.config.allowed_dirs:
-            return Status("not_configured", detail="No allowed folder. Run `reefkit-bridge config add-dir <folder>`.")
+            return Status("not_configured", detail="No allowed folder. Run `reefkit-tools config add-dir <folder>`.")
         key = tuple(command)
         if self._version is None or self._version[0] != key:
             self._version = (key, await asyncio.to_thread(discovery.run_version, command))
@@ -125,7 +125,7 @@ class ShrimpitConnector(Connector):
             host = self._host(command, list(self.config.allowed_dirs))
             try:
                 running = await host.server_version()
-            except BridgeError as error:
+            except ToolsError as error:
                 return Status("connection_error", version, error.message)
             if not discovery.is_compatible(running, self.compatible):
                 return Status("incompatible", running, f"Server reports {running}, expected {self.compatible}.")
@@ -177,7 +177,7 @@ class ShrimpitConnector(Connector):
     async def _call(self, tool: str, params: BaseModel, context: CallContext) -> Any:
         command = self.command()
         if command is None:
-            raise BridgeError("unavailable", f"{MCP_EXE} not found.")
+            raise ToolsError("unavailable", f"{MCP_EXE} not found.")
         dirs = [*self.config.allowed_dirs, *context.extra_dirs]
         arguments = params.model_dump(exclude_unset=True, exclude_none=True)
         if "inputs" in arguments:

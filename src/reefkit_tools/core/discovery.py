@@ -1,7 +1,7 @@
 """Find installed ReefKit applications the way ReefKit Launcher records them.
 
 The launcher keeps ``state.json`` (``installs.<app id>.executable``) and Inno Setup installs leave an Uninstall key
-in the registry. Discovery only ever returns a path to an executable that the Bridge will run as a separate process:
+in the registry. Discovery only ever returns a path to an executable that ReefKit Tools will run as a separate process:
 it never imports or executes code from a folder it merely found.
 """
 

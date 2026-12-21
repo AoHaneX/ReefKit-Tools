@@ -16,7 +16,7 @@ EXIT_CODES = {
 }
 
 
-class BridgeError(Exception):
+class ToolsError(Exception):
     """A failure with a stable machine-readable ``code`` and a message safe to show (never a secret)."""
 
     def __init__(self, code: str, message: str, *, hint: str | None = None):
