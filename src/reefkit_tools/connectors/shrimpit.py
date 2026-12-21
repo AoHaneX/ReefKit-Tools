@@ -108,7 +108,7 @@ class ShrimpitConnector(Connector):
         if command is None:
             app = discovery.launcher_install("shrimpit", INNO_APP_ID)
             detail = (
-                f"Shrimp'It is installed but {MCP_EXE} was not found next to it."
+                f"Shrimp'It is installed but {MCP_EXE} was not found next to it (versions before 1.4 do not ship it)."
                 if app
                 else f"{MCP_EXE} not found (Shrimp'It MCP server)."
             )
