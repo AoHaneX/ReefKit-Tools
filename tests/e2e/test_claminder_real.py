@@ -34,8 +34,8 @@ sys.stdout.write(ApiToken.issue(get_user_model().objects.get(username="demo"), "
 """
 
 
-@pytest.fixture
-def hub(tmp_path, monkeypatch):
+def _account(tmp_path):
+    """A throw-away Claminder home with one fictitious user; returns ``(home, token)``."""
     home = tmp_path / "claminder home"
     home.mkdir()
     env = {"PATH": "", "SYSTEMROOT": "C:/Windows", "CLAMINDER_HOME": str(home), "PYTHONPATH": str(ROOT / "src"),
@@ -43,6 +43,12 @@ def hub(tmp_path, monkeypatch):
     done = subprocess.run([str(PYTHON), "-c", SETUP], env=env, capture_output=True, text=True, cwd=ROOT, timeout=240)
     token = done.stdout.strip()
     assert token.startswith("clm_"), f"cannot create the throw-away account: {done.stderr[-800:]}"
+    return home, token
+
+
+@pytest.fixture
+def hub(tmp_path, monkeypatch):
+    home, token = _account(tmp_path)
     monkeypatch.setenv("CLAMINDER_MCP_TOKEN", token)
     config = Config.model_validate({"connectors": {"claminder": {
         "read_only": False, "home": str(home), "local_db": "essai",
@@ -50,6 +56,55 @@ def hub(tmp_path, monkeypatch):
     monkeypatch.setenv("PYTHONPATH", str(ROOT / "src"))
     monkeypatch.setenv("PYTHONDONTWRITEBYTECODE", "1")
     return Hub(config)
+
+
+def test_remote_mode_against_claminders_real_http_server(tmp_path, monkeypatch):
+    """Claminder's own streamable-HTTP server on loopback, a fictitious account, a Bearer token."""
+    import socket
+    import time
+
+    home, token = _account(tmp_path)
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    env = {"SYSTEMROOT": "C:/Windows", "CLAMINDER_HOME": str(home), "CLAMINDER_LOCAL_DB": "essai",
+           "PYTHONPATH": str(ROOT / "src"), "PYTHONDONTWRITEBYTECODE": "1"}  # fmt: skip
+    server = subprocess.Popen(
+        [str(PYTHON), "-m", "claminder.mcp_server", "--transport", "http", "--host", "127.0.0.1", "--port", str(port)],
+        env=env, cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )  # fmt: skip
+    try:
+        deadline = time.time() + 90
+        while time.time() < deadline:
+            try:
+                socket.create_connection(("127.0.0.1", port), timeout=1).close()
+                break
+            except OSError:
+                assert server.poll() is None, "the Claminder HTTP server stopped"
+                time.sleep(0.5)
+        else:
+            pytest.fail("the Claminder HTTP server did not start")
+        url = f"http://127.0.0.1:{port}/mcp"
+        config = Config.model_validate({"connectors": {"claminder": {"mode": "http", "url": url}}})
+
+        async def scenario(value):
+            monkeypatch.setenv("CLAMINDER_MCP_TOKEN", value)
+            hub = Hub(config)
+            await hub.refresh(deep=True)
+            state = {r["id"]: r for r in hub.summary()}["claminder"]["state"]
+            result = None
+            if state == "available":
+                result = await hub.call_tool("claminder_context", {})
+            await hub.aclose()
+            return state, result
+
+        state, result = run(scenario(token))
+        assert state == "available" and "context_version" in result
+        state, _ = run(scenario("clm_not-a-valid-token"))
+        assert state == "connection_error"
+    finally:
+        server.terminate()
+        server.wait(timeout=15)
 
 
 def test_propose_then_apply_follows_claminders_flow(hub):
