@@ -21,6 +21,7 @@ proposés. Les noms sont préfixés par l'application.
 | `claminder_apply_proposal` | applique un lot, après l'accord de l'utilisateur | oui |
 | `octotap_list_macros` `_get_macro` `_validate_macro` | consultation et validation de macros | non |
 | `octotap_save_macro` `_duplicate_macro` `_export_macros` | écriture de fichiers de macros, **seulement avec `confirm=true`** | oui |
+| `octotap_list_profile_macros` `_get_profile_macro` | lecture de votre vrai profil OctoTap ; **absents tant que `octotap.profile_read` n'est pas activé** | non |
 
 Non exposés volontairement : l'export et l'import de masse et le « scan » de conversations de Claminder, la purge et
 les suppressions définitives, toute exécution de macro, toute modification de la configuration.
@@ -30,7 +31,7 @@ les suppressions définitives, toute exécution de macro, toute modification de 
 - Descriptions courtes ; schémas sans titres superflus ; JSON compact, champs vides retirés.
 - Pagination (`limit`, `offset`) et sélection de champs (`fields`) côté Claminder.
 - Jamais de contenu binaire ni de contenu complet de fichier.
-- Mesure : la liste de **tous** les outils (les 23, rien de masqué) pèse environ 10 800 caractères, soit ≈ 2 700 jetons ;
+- Mesure à la livraison de la version 0.1.0 initiale : la liste de **tous** les outils (les 23 d'alors, rien de masqué) pèse environ 10 800 caractères, soit ≈ 2 700 jetons ;
   avec Shrimp'It et OctoTap seuls, environ 6 800 caractères.
 
 ### Réponses et erreurs
@@ -59,19 +60,18 @@ ne fait que le rapporter.
 Dans tous les cas la configuration du client est la même, **sans dossier ni secret** : les permissions sont dans la
 configuration de ReefKit Tools. Exemple de chemin : `C:\Users\Jean Dupont\Outils\ReefKit\reefkit-tools.exe`.
 
-> **Aucun de ces clients n'a été testé avec ReefKit Tools.** Les formats ci-dessous sont ceux de la documentation de
-> Shrimp'It et de Claminder (mêmes clients, même forme `command` + `args`) ; vérifiez-les dans la documentation actuelle
-> de chaque client. Seul le SDK Python officiel MCP (client, version 2.4.0) a été testé, en mode « handshake » et en mode
-> moderne, sur le serveur Python comme sur l'exécutable compilé.
+> **Seuls les résultats de la colonne « Statut » ont été vérifiés** (21 décembre 2026, sur un PC Windows 11, avec
+> l'exécutable compilé installé dans un dossier contenant des espaces et un accent). Ne comptez pas sur une compatibilité
+> qui n'y est pas écrite ; vérifiez la forme de la configuration dans la documentation actuelle de chaque client.
 
 | Client | Statut | Configuration |
 | --- | --- | --- |
-| SDK Python MCP 2.4.0 | **testé** | `Client(StdioServerParameters(command="reefkit-tools.exe", args=["mcp"]))` |
-| Claude Code | non testé | `claude mcp add --transport stdio --scope user reefkit -- "C:\…\reefkit-tools.exe" mcp` |
-| Claude Desktop | non testé | dans `claude_desktop_config.json`, objet `mcpServers` : `"reefkit": {"command": "C:\\…\\reefkit-tools.exe", "args": ["mcp"]}` |
-| Codex (CLI, IDE) | non testé | `codex mcp add reefkit -- "C:\…\reefkit-tools.exe" mcp`, ou `[mcp_servers.reefkit]` avec `command` et `args = ['mcp']` dans `config.toml` ; augmenter `tool_timeout_sec` pour les gros lots |
-| Google Antigravity | non testé | entrée `reefkit` dans `mcpServers` du fichier ouvert par *Manage MCP Servers › View raw config* ; `timeoutSeconds` pour les gros lots |
-| Grok Build | **non documenté ici** | aucune documentation vérifiée : si le client accepte un serveur MCP stdio, la forme est `command` + `args: ["mcp"]` |
+| SDK Python MCP 2.4.0 | **testé** : sessions stdio réelles (mode « handshake » et mode moderne), serveur Python et exécutable | `Client(StdioServerParameters(command="reefkit-tools.exe", args=["mcp"]))` |
+| Claude Code 2.1.353 | **connexion testée** : `claude mcp list` affiche « ✔ Connected » ; **appel d'un outil par le modèle non testé** (le processus imbriqué n'avait pas de session valide) | `claude mcp add --transport stdio --scope user reefkit -- "C:\…\reefkit-tools.exe" mcp` |
+| Codex (application de bureau et CLI) | **ajout testé** : `codex mcp add reefkit -- <exe> mcp` écrit l'entrée attendue dans un `CODEX_HOME` temporaire (votre configuration n'a pas été touchée) ; **connexion non testée** | `codex mcp add reefkit -- "C:\…\reefkit-tools.exe" mcp`, ou `[mcp_servers.reefkit]` avec `command` et `args = ['mcp']` dans `config.toml` ; augmenter `tool_timeout_sec` pour les gros lots |
+| Claude Desktop | non testé (installé, mais sans fichier de configuration à modifier sans risque) | dans `claude_desktop_config.json`, objet `mcpServers` : `"reefkit": {"command": "C:\\…\\reefkit-tools.exe", "args": ["mcp"]}` |
+| Google Antigravity | non testé (application graphique installée ; aucune automatisation fiable de son interface) | entrée `reefkit` dans `mcpServers` du fichier ouvert par *Manage MCP Servers › View raw config* ; `timeoutSeconds` pour les gros lots |
+| Grok Build | non installé, **non documenté ici** | aucune documentation vérifiée : si le client accepte un serveur MCP stdio, la forme est `command` + `args: ["mcp"]` |
 | Autres clients MCP | non testé | tout client stdio : commande `reefkit-tools.exe`, argument `mcp` |
 
 Ne remplacez jamais un fichier de configuration entier : ajoutez la seule entrée `reefkit`. Si vous aviez déjà ajouté
