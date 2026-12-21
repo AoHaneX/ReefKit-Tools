@@ -14,8 +14,11 @@ décision documentée dans `docs/ARCHITECTURE.md` du launcher). Pour un outil :
 - la fiche affiche les **applications compatibles détectées** (Shrimp'It, Claminder, OctoTap) et des **commandes à
   copier** pour connecter un assistant : commande MCP, `claude mcp add …`, `codex mcp add …`, extrait JSON ;
 - le launcher **ne modifie jamais** les fichiers de configuration des assistants ;
-- la mise à jour automatique est volontairement ignorée pour les outils : le chemin de l'exécutable change à chaque version
-  (`…\Apps\reefkit-tools\versions\X.Y.Z\`), l'utilisateur doit donc remettre à jour la commande copiée dans son assistant.
+- le launcher entretient un **point de lancement permanent**, `%LOCALAPPDATA%\ReefKit\bin\reefkit-tools\reefkit-tools.exe`
+  (une jonction vers le dossier de la version installée) : les commandes copiées pour les assistants ne changent jamais ;
+  une mise à jour, manuelle ou automatique, ne demande aucune reconfiguration. Un assistant qui garde le serveur ouvert
+  continue sur l'ancienne version jusqu'à sa prochaine ouverture ;
+- si la jonction manque, la fiche se rabat sur le chemin réel de la version (qui change à chaque mise à jour).
 
 ReefKit Tools lit `state.json` du launcher (`installs.<id>.executable`) pour retrouver les autres applications. Il ne
 l'écrit jamais.
@@ -39,7 +42,7 @@ commande). L'entrée `reefkit-tools` du catalogue du launcher pointe sur `AoHane
 ## Shrimp'It
 
 Le serveur MCP de Shrimp'It est livré **dans le dossier de l'application** (`mcp\shrimpit-mcp.exe`) à partir de la
-version 1.4.0. ReefKit Tools le cherche dans `<dossier de ShrimpIt.exe>\mcp` puis à côté de `ShrimpIt.exe`. Avant 1.4.0, le
+version 1.4.0 (publiée le 2026-12-21). ReefKit Tools le cherche dans `<dossier de ShrimpIt.exe>\mcp` puis à côté de `ShrimpIt.exe`. Avant 1.4.0, le
 diagnostic indique « installed but shrimpit-mcp.exe was not found ».
 
 ## Ce qui n'est pas fait
@@ -47,7 +50,6 @@ diagnostic indique « installed but shrimpit-mcp.exe was not found ».
 | Sujet | État |
 | --- | --- |
 | `PATH` (taper `reefkit-tools` dans un terminal) | non géré ; les assistants MCP prennent un chemin complet |
-| Mise à jour automatique d'un outil | volontairement ignorée (voir plus haut) |
 | Configuration directe des assistants | le launcher ne fait que proposer des commandes à copier |
 | Claminder | pas de release publiée : le launcher ne peut pas l'installer ; ReefKit Tools utilise une installation connue |
 | OctoTap | pas de CLI, pas de verrou entre instance ouverte et fichiers JSON : seule la lecture du profil est offerte, en option |
