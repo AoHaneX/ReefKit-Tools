@@ -45,7 +45,7 @@ reefkit-tools shrimpit compress photo.png --quality 80
 reefkit-tools mcp                              # serveur MCP (lancé par l'assistant, pas à la main)
 ```
 
-Connecter un assistant : [docs/mcp.md](docs/mcp.md#connecter-un-client). Toutes les commandes : [docs/cli.md](docs/cli.md).
+Connecter un assistant : [guide pas à pas et prompt de configuration](docs/connexion-assistants.md), [détails MCP](docs/mcp.md#connecter-un-client). Toutes les commandes : [docs/cli.md](docs/cli.md).
 
 ## Principes
 
