@@ -8,7 +8,7 @@ facultatives ; installez celles que vous voulez piloter.
 ## Obtenir le programme
 
 **Avec ReefKit Launcher** (recommandé) : installer l'entrée « ReefKit Tools » ; la fiche donne les commandes à copier pour
-votre assistant ([docs/launcher-integration.md](launcher-integration.md)).
+votre assistant, avec un chemin permanent qui survit aux mises à jour ([docs/launcher-integration.md](launcher-integration.md)).
 
 **À la main** : télécharger `ReefKitTools-vX.Y.Z-win64.zip` et `SHA256SUMS.txt`, vérifier l'empreinte,
 extraire `reefkit-tools.exe` dans un dossier stable.
