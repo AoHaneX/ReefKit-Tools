@@ -43,11 +43,21 @@ def make_config(**sections):
 
 
 def process_alive(pid: int) -> bool:
-    import subprocess
+    if sys.platform == "win32":
+        # No subprocess (tasklist can be blocked or slow in restricted environments) and no os.kill(pid, 0),
+        # which would terminate the process on Windows.
+        import ctypes
 
-    if sys.platform == "win32":  # os.kill(pid, 0) would terminate the process on Windows
-        out = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True, text=True).stdout
-        return str(pid) in out
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.OpenProcess.restype = ctypes.c_void_p
+        handle = kernel32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+        if not handle:
+            return ctypes.get_last_error() == 5  # access denied: it exists, we may not look
+        try:
+            code = ctypes.c_ulong()
+            return bool(kernel32.GetExitCodeProcess(ctypes.c_void_p(handle), ctypes.byref(code))) and code.value == 259
+        finally:
+            kernel32.CloseHandle(ctypes.c_void_p(handle))
     import os
 
     try:

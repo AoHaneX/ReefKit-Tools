@@ -40,10 +40,9 @@ def hub(tmp_path, monkeypatch):
     home.mkdir()
     env = {"PATH": "", "SYSTEMROOT": "C:/Windows", "CLAMINDER_HOME": str(home), "PYTHONPATH": str(ROOT / "src"),
            "PYTHONDONTWRITEBYTECODE": "1", "PYTHONIOENCODING": "utf-8"}  # fmt: skip
-    token = subprocess.run(
-        [str(PYTHON), "-c", SETUP], env=env, capture_output=True, text=True, cwd=ROOT, timeout=240
-    ).stdout.strip()
-    assert token.startswith("clm_")
+    done = subprocess.run([str(PYTHON), "-c", SETUP], env=env, capture_output=True, text=True, cwd=ROOT, timeout=240)
+    token = done.stdout.strip()
+    assert token.startswith("clm_"), f"cannot create the throw-away account: {done.stderr[-800:]}"
     monkeypatch.setenv("CLAMINDER_MCP_TOKEN", token)
     config = Config.model_validate({"connectors": {"claminder": {
         "read_only": False, "home": str(home), "local_db": "essai",
