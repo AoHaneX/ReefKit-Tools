@@ -20,8 +20,10 @@ Versions prises en charge : `>=1.3,<2` (lue avec `shrimpit-mcp --version`, puis 
 l'installation que ReefKit Launcher a enregistrée (`state.json`, ou clé de désinstallation Inno), sinon dans le `PATH`.
 En développement : `reefkit-tools config set shrimpit.command '["<python>", "-m", "shrimpit.mcp_server"]'`.
 
-**À savoir** : le programme `ShrimpIt.exe` du launcher **ne contient pas** le serveur MCP (il est distribué à part, en ZIP
-ou `.mcpb`). Tant que ce n'est pas changé, il faut le placer à côté de l'application ou dans le `PATH`.
+**Installation par le launcher** : à partir de la version de Shrimp'It qui livre son serveur MCP dans l'application, le
+fichier est `mcp\shrimpit-mcp.exe` à côté de `ShrimpIt.exe` ; ReefKit Tools le trouve sans réglage. Une version de
+Shrimp'It plus ancienne n'a pas ce fichier : `doctor` dit alors « non installé » (voir `shrimpit.command` pour pointer
+ailleurs). Le serveur MCP seul reste disponible à part (`ShrimpIt-MCP-vX.Y.Z-win64.zip`).
 Garanties de Shrimp'It conservées : originaux jamais modifiés, 25 mégapixels en entrée, 400 en sortie, 100 fichiers par appel.
 
 ## Claminder
@@ -50,8 +52,13 @@ reefkit-tools config set claminder.url https://claminder.example.org/mcp
 reefkit-tools doctor --deep
 ```
 
-Pour tester sans votre compte : le dépôt Claminder a `scripts/smoke_mcp_stdio.py` (base et compte fictifs dans un dossier
-temporaire) ; `tests/e2e/test_claminder_real.py` fait de même avec ReefKit Tools.
+Pour tester sans votre compte : `tests/e2e/test_claminder_real.py` crée une base et un compte fictifs dans un dossier
+temporaire, puis exerce le **vrai** connecteur de Claminder en stdio (lecture, proposition, application, jeton refusé)
+et le **vrai** serveur HTTP de Claminder sur `127.0.0.1` (mode `http`, jeton Bearer valide puis refusé).
+
+ReefKit Tools ne contourne jamais les services de Claminder : c'est le lot proposé (`propose_changes`) puis appliqué
+(`apply_proposal`) qui fait foi, avec la clé d'idempotence de Claminder. Claminder reste facultatif : sans lui, ses outils
+ne sont simplement pas proposés.
 
 ## OctoTap
 
@@ -67,16 +74,41 @@ installée ; l'état est donc toujours `available`.
 - **« Une macro avec deux secondes entre chaque action »** : `delay_between_actions_ms: 2000` règle l'intervalle fixe de la
   macro (le temps entre deux actions, selon le moteur d'OctoTap).
 - **Pas de planification** : l'importeur d'OctoTap ne reprend que les macros ; les planifications ne sont pas produites.
-- **Pas de modification de macros existantes dans OctoTap** : ReefKit Tools ne voit que son dossier.
-  Pour modifier : `octotap_get_macro`, puis `octotap_save_macro` avec `overwrite=true` et `confirm=true`.
+- **Modifier une macro du dossier de ReefKit Tools** : `octotap_get_macro`, puis `octotap_save_macro` avec `overwrite=true`
+  et `confirm=true`.
+- **Lire votre vrai profil OctoTap (facultatif, désactivé par défaut)** : `reefkit-tools config set octotap.profile_read true`
+  ajoute `octotap_list_profile_macros` et `octotap_get_profile_macro`. La lecture ne fait que lire `macros.json`
+  (`%LOCALAPPDATA%\BlueShrimp\OctoTap`, ou `octotap.profile_dir`, ou `OCTOTAP_DATA_DIR`) ; elle refuse un fichier d'un format
+  plus récent ou illisible **sans le mettre en quarantaine** comme le fait OctoTap, donc elle ne peut rien modifier
+  (test : empreintes et liste des fichiers inchangées, y compris sur un vrai profil créé par OctoTap avec `FakeBackend`).
+  Les macros peuvent contenir du texte saisi : n'activez cette option que si vous acceptez que votre assistant le lise.
+  Pour modifier une macro du profil, l'assistant en enregistre une **copie modifiée** dans le dossier de ReefKit Tools,
+  que vous importez dans OctoTap : le profil n'est jamais écrit.
+
+### Étude : une CLI ou une interface locale pour OctoTap
+
+Ce qu'il faudrait pour lire **et écrire** le profil et planifier, sans fichiers à importer (constats tirés de la lecture
+du code d'OctoTap 1.0.0, non exécutés) :
+
+| Sujet | Constat | Conséquence |
+| --- | --- | --- |
+| Point d'entrée | `python -m octotap` n'accepte que `--background` et `--self-test` ; pas de `--version` ni de commandes | une CLI sans Qt (`octotap.cli`) construisant `AppService(FakeBackend(), dossier)` est la voie la plus simple |
+| Verrou | seule l'interface est protégée (mutex nommé par dossier de données) ; les fichiers JSON n'ont pas de verrou | une écriture par la CLI pendant que l'interface est ouverte serait **perdue** (l'interface réécrit tout le fichier) : refuser d'écrire si le mutex existe |
+| Lecture | `Collection.load()` copie en `*.corrupt-*.json` un fichier illisible ou plus récent | la CLI doit lire sans cette copie (c'est ce que fait la lecture de ReefKit Tools) |
+| Format plus récent | il est mis en quarantaine puis **écrasé** à la sauvegarde suivante | à corriger côté OctoTap avant tout accès en écriture |
+| Planification | `schedules.json`, refusée par le service pour la cible « fenêtre active » | possible seulement via le service d'OctoTap ; non proposée par ReefKit Tools |
+| Distribution | l'exécutable est « fenêtre » (`console=False`) | un second exécutable console, ou un script, plutôt qu'un drapeau `--cli` |
+
+Tant que ces points ne sont pas traités dans OctoTap, ReefKit Tools reste en **lecture seule sur le profil** et écrit des
+fichiers à importer. Aucune macro n'est jamais exécutée par ReefKit Tools.
 
 ## Maturité
 
 | Connecteur | Vérifié | Pas vérifié | Maturité |
 | --- | --- | --- | --- |
-| Shrimp'It | 4 opérations sur le **vrai** serveur 1.3.0 (développement), dossiers, originaux intacts, panne et délai de sous-processus | détection via le launcher en conditions réelles ; `shrimpit-mcp.exe` n'est pas livré avec l'application | **élevée côté ReefKit Tools** ; production conditionnée à la distribution de `shrimpit-mcp.exe` |
-| Claminder | lecture, proposition, application sur le **vrai** connecteur 0.1.0 avec compte fictif (stdio) ; HTTP + jeton sur un serveur factice | HTTP contre le vrai serveur ; OAuth ; l'exe `Claminder.exe --mcp-stdio` ; application non publiée | **moyenne** (bêta) |
-| OctoTap | validation = règles d'OctoTap ; importeur officiel accepte les fichiers (FakeBackend) | import dans l'application graphique ; exécution (hors périmètre) | **partielle par conception** : fichiers seulement |
+| Shrimp'It | 4 opérations sur le **vrai** serveur, dossiers, originaux intacts, panne et délai de sous-processus ; détection et conversion avec le `mcp\shrimpit-mcp.exe` d'une archive Shrimp'It extraite comme le fait le launcher | installation par le launcher d'une release publiée de Shrimp'It qui contient ce fichier | **élevée** ; une release de Shrimp'It qui livre le serveur est nécessaire pour la détection sans réglage |
+| Claminder | lecture, proposition, application sur le **vrai** connecteur avec compte fictif (stdio), puis HTTP + jeton Bearer sur le **vrai** serveur en local | OAuth ; l'exe `Claminder.exe --mcp-stdio` ; serveur distant réel ; application non publiée | **moyenne** (bêta) |
+| OctoTap | validation = règles d'OctoTap ; importeur officiel accepte les fichiers (FakeBackend) ; lecture d'un vrai profil créé par OctoTap, sans le modifier | import dans l'application graphique ; écriture dans le profil ; planification | **partielle par conception** : fichiers à importer, profil en lecture seule |
 
 ## Ajouter une application
 

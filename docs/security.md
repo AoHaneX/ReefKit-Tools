@@ -56,6 +56,13 @@ système (Alt+F4, Ctrl+Alt+Suppr…) dans les actions, ce qu'OctoTap ne vérifie
 Il **ne peut pas** garantir que le contenu d'une macro est inoffensif une fois que *vous* l'importez et la lancez dans
 OctoTap : lisez l'aperçu et les avertissements (cible « fenêtre active », absence de condition d'arrêt, saisie de texte).
 
+## Profil OctoTap : lecture seule et facultative
+
+`octotap.profile_read` (désactivé par défaut) ajoute deux outils de **lecture** de `macros.json`. Le fichier n'est jamais
+écrit, ni mis en quarantaine, ni verrouillé ; un format plus récent ou illisible est refusé. Les macros contiennent
+parfois du texte saisi : l'activer revient à autoriser l'assistant à le lire. Pour « modifier », l'assistant enregistre une
+copie dans le dossier de ReefKit Tools, que vous importez vous-même.
+
 ## Limites connues
 
 - Un assistant autorisé sur un dossier peut y lire et y créer des images ; ce n'est pas un bac à sable contre un
