@@ -58,7 +58,9 @@ class ClaminderConfig(ConnectorConfig):
 
 
 class OctotapConfig(ConnectorConfig):
-    workspace: str | None = None  # folder of generated macro files; default: <hub home>/octotap/macros
+    workspace: str | None = None  # folder of generated macro files; default: <tools home>/octotap/macros
+    profile_read: bool = False  # opt-in: let assistants READ the macros of the real OctoTap profile (never written)
+    profile_dir: str | None = None  # OctoTap data folder; default: the one OctoTap uses
 
 
 class ConnectorsConfig(_Base):

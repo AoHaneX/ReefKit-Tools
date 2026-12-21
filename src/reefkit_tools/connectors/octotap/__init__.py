@@ -17,7 +17,7 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field
 
 from reefkit_tools.connectors.base import CallContext, Connector, Status, ToolSpec
-from reefkit_tools.connectors.octotap import macros
+from reefkit_tools.connectors.octotap import macros, profile
 from reefkit_tools.connectors.octotap.vendor import octotap_models as models
 from reefkit_tools.core import discovery
 from reefkit_tools.core.configuration import OctotapConfig, tools_home
@@ -50,6 +50,10 @@ class FileParams(_P):
 class ValidateParams(_P):
     macro: dict[str, Any] | None = Field(None, description="Macro object or OctoTap export document")
     file: str | None = Field(None, description="Or the name of a file in the workspace")
+
+
+class ProfileMacroParams(_P):
+    macro: str = Field(description="Id or exact name of a macro in the OctoTap profile")
 
 
 class SaveParams(_P):
@@ -92,10 +96,36 @@ class OctotapConnector(Connector):
         return Status(
             "available",
             detail=f"Writes macro files to {self.workspace}; import them from OctoTap.",
-            extra={"octotap_installed": app is not None, "schema": f"{macros.EXPORT_FORMAT} v{macros.SCHEMA_VERSION}"},
+            extra={
+                "octotap_installed": app is not None,
+                "schema": f"{macros.EXPORT_FORMAT} v{macros.SCHEMA_VERSION}",
+                "profile_read": self.config.profile_read,
+            },
         )
 
     def tools(self) -> list[ToolSpec]:
+        return [*self._workspace_tools(), *(self._profile_tools() if self.config.profile_read else [])]
+
+    def _profile_tools(self) -> list[ToolSpec]:
+        return [
+            ToolSpec(
+                "octotap_list_profile_macros",
+                "Macros of the user's real OctoTap profile (read only): id, name, number of actions.",
+                NoParams,
+                "read",
+                self._profile_list,
+            ),
+            ToolSpec(
+                "octotap_get_profile_macro",
+                "One macro of the real OctoTap profile by id or name, with a readable preview. To change it, pass a "
+                "modified copy to octotap_save_macro: the profile itself is never written.",
+                ProfileMacroParams,
+                "read",
+                self._profile_get,
+            ),
+        ]
+
+    def _workspace_tools(self) -> list[ToolSpec]:
         return [
             ToolSpec("octotap_list_macros", "Macro files in the workspace.", NoParams, "read", self._list),
             ToolSpec("octotap_get_macro", "Read a macro file with a readable preview.", FileParams, "read", self._get),
@@ -122,6 +152,33 @@ class OctotapConnector(Connector):
                 self._export,
             ),
         ]
+
+    # ------------------------------------------------------------------ real profile (read only, opt-in)
+
+    def _profile_macros(self) -> list[dict[str, Any]]:
+        return profile.read_profile_macros(profile.profile_directory(self.config.profile_dir))
+
+    async def _profile_list(self, params: NoParams, context: CallContext) -> dict[str, Any]:
+        rows = [
+            {"id": m.get("id", "?"), "name": m.get("name", "?"),
+             "actions": len(m["actions"]) if isinstance(m.get("actions"), list) else 0}
+            for m in self._profile_macros()
+        ]  # fmt: skip
+        return {"count": len(rows), "macros": rows[:200]}
+
+    async def _profile_get(self, params: ProfileMacroParams, context: CallContext) -> dict[str, Any]:
+        wanted = params.macro.strip().casefold()
+        found = [
+            m
+            for m in self._profile_macros()
+            if wanted in (str(m.get("id", "")).casefold(), str(m.get("name", "")).casefold())
+        ]
+        if not found:
+            raise ToolsError("invalid_input", f"No macro with that id or name in the OctoTap profile: {params.macro}")
+        if len(found) > 1:
+            raise ToolsError("invalid_input", "Several macros have that name: use the id.")
+        macro, problems, _ = macros.build(found[0])
+        return {"macro": found[0], **({"problems": problems} if problems else macros.describe(macro))}
 
     # ------------------------------------------------------------------ files
 

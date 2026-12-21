@@ -55,7 +55,7 @@ def test_vendored_snapshot_matches_octotap_sources():
 
 
 @pytest.mark.skipif(not PYTHON.exists(), reason="OctoTap virtualenv not found")
-def test_octotap_importer_accepts_what_the_bridge_writes(tmp_path):
+def test_octotap_importer_accepts_what_reefkit_tools_writes(tmp_path):
     async def write():
         hub = Hub()
         await hub.refresh()
@@ -75,3 +75,33 @@ def test_octotap_importer_accepts_what_the_bridge_writes(tmp_path):
     assert done.returncode == 0, done.stderr
     report = json.loads(done.stdout)
     assert report == {"imported": ["Open then save"], "rejected": [], "triggers": ["manual"]}
+
+
+@pytest.mark.skipif(not PYTHON.exists(), reason="OctoTap virtualenv not found")
+def test_a_real_octotap_profile_is_read_without_being_touched(tmp_path):
+    import hashlib
+
+    produced = tmp_path / "in.octotap.json"
+    produced.write_text(macros.to_export([macros.build(SERIES)[0]]), encoding="utf-8")
+    data = tmp_path / "profile"
+    env = {"SYSTEMROOT": "C:/Windows", "PYTHONPATH": str(SOURCE / "src"), "PYTHONDONTWRITEBYTECODE": "1",
+           "OCTOTAP_DATA_DIR": str(data), "QT_QPA_PLATFORM": "offscreen"}  # fmt: skip
+    done = subprocess.run(
+        [str(PYTHON), "-c", IMPORT, str(produced), str(data)], env=env, capture_output=True, text=True, timeout=120
+    )
+    assert done.returncode == 0, done.stderr
+    before = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in data.iterdir() if p.is_file()}
+    assert "macros.json" in before
+
+    async def read():
+        from reefkit_tools.core.configuration import Config
+
+        hub = Hub(Config.model_validate({"connectors": {"octotap": {"profile_read": True, "profile_dir": str(data)}}}))
+        await hub.refresh()
+        listed = await hub.call_tool("octotap_list_profile_macros", {})
+        one = await hub.call_tool("octotap_get_profile_macro", {"macro": "open then SAVE"})
+        return listed, one
+
+    listed, one = run(read())
+    assert [m["name"] for m in listed["macros"]] == ["Open then save"] and one["actions"] == 4
+    assert {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in data.iterdir() if p.is_file()} == before
