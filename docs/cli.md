@@ -39,6 +39,7 @@ reefkit-tools config revoke <connecteur>               # désactive et efface se
 reefkit-tools config reset
 ```
 
+Exemple : `config set octotap.profile_read true` active la lecture (seule) de votre profil OctoTap.
 Les valeurs de `config set` sont lues en JSON, sinon comme texte. Une clé inconnue est refusée : un jeton ne peut pas
 être enregistré, il n'existe aucune clé pour cela.
 
