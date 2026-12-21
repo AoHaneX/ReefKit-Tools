@@ -221,3 +221,11 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# ReefKit Tools
+release/
+.sandbox/
+.env*
+!.env.example
+# Never commit audit reports.
+*AUDIT*.md
