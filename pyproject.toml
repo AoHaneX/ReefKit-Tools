@@ -1,0 +1,45 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "reefkit-tools"
+dynamic = ["version"]
+description = "CLI and local MCP server that connects AI assistants to the ReefKit applications."
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+dependencies = [
+    "mcp>=2.3,<3",
+    "mcp-types>=2.3,<3",
+    "httpx2>=2,<3",
+    "pydantic>=2.9,<3",
+    "packaging>=24",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=9", "ruff>=0.15", "uvicorn>=0.30"]
+build = ["pyinstaller>=6.11,<7"]
+
+[project.scripts]
+reefkit-tools = "reefkit_tools.cli:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "reefkit_tools.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["e2e: runs against the real sibling applications (skipped when they are absent)"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = ["src/reefkit_tools/connectors/octotap/vendor"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "ASYNC"]
+# Long prose strings are fine; tiny local file checks inside async tools are not worth a thread hop.
+ignore = ["E501", "ASYNC109", "ASYNC230", "ASYNC240"]

@@ -1,0 +1,54 @@
+# Intégration à ReefKit Launcher
+
+ReefKit Launcher installe et met à jour ReefKit Tools. ReefKit Tools n'a pas de mise à jour automatique propre ; sa
+configuration vit hors du dossier du programme (`%LOCALAPPDATA%\ReefKit\Tools`), donc elle survit aux mises à jour et à la
+désinstallation.
+
+## Ce que fait le launcher
+
+Un nouveau type d'entrée de catalogue, `kind: "tool"`, a été ajouté au launcher (branche `feat/reefkit-tools-entry`,
+décision documentée dans `docs/ARCHITECTURE.md` du launcher). Pour un outil :
+
+- pas de bouton **Lancer** ni **Fermer**, pas de raccourci du menu Démarrer, pas de suivi d'instance ;
+- Installer, Mettre à jour et Désinstaller fonctionnent comme pour une application (ZIP portable, SHA-256 vérifié) ;
+- la fiche affiche les **applications compatibles détectées** (Shrimp'It, Claminder, OctoTap) et des **commandes à
+  copier** pour connecter un assistant : commande MCP, `claude mcp add …`, `codex mcp add …`, extrait JSON ;
+- le launcher **ne modifie jamais** les fichiers de configuration des assistants ;
+- la mise à jour automatique est volontairement ignorée pour les outils : le chemin de l'exécutable change à chaque version
+  (`…\Apps\reefkit-tools\versions\X.Y.Z\`), l'utilisateur doit donc remettre à jour la commande copiée dans son assistant.
+
+ReefKit Tools lit `state.json` du launcher (`installs.<id>.executable`) pour retrouver les autres applications. Il ne
+l'écrit jamais.
+
+```mermaid
+flowchart LR
+    L[ReefKit Launcher] -- installe --> T[reefkit-tools.exe]
+    L -- state.json --> T
+    T -- lit le chemin --> S[Shrimp'It\nmcp\shrimpit-mcp.exe]
+    T -- lit le chemin --> C[Claminder]
+    T -- lit le chemin --> O[OctoTap]
+    A[Assistant IA] -- stdio MCP --> T
+```
+
+## Release attendue
+
+Convention des releases ReefKit : tag `vX.Y.Z`, `ReefKitTools-vX.Y.Z-win64.zip` avec `reefkit-tools.exe` **à la racine**,
+`SHA256SUMS.txt`. `scripts/build_windows.ps1` produit exactement cela (pas d'installeur : inutile pour un outil en ligne de
+commande). L'entrée `reefkit-tools` du catalogue du launcher pointe sur `AoHaneX/ReefKit-Tools`.
+
+## Shrimp'It
+
+Le serveur MCP de Shrimp'It est livré **dans le dossier de l'application** (`mcp\shrimpit-mcp.exe`) à partir de la
+version 1.4.0. ReefKit Tools le cherche dans `<dossier de ShrimpIt.exe>\mcp` puis à côté de `ShrimpIt.exe`. Avant 1.4.0, le
+diagnostic indique « installed but shrimpit-mcp.exe was not found ».
+
+## Ce qui n'est pas fait
+
+| Sujet | État |
+| --- | --- |
+| `PATH` (taper `reefkit-tools` dans un terminal) | non géré ; les assistants MCP prennent un chemin complet |
+| Mise à jour automatique d'un outil | volontairement ignorée (voir plus haut) |
+| Configuration directe des assistants | le launcher ne fait que proposer des commandes à copier |
+| Claminder | pas de release publiée : le launcher ne peut pas l'installer ; ReefKit Tools utilise une installation connue |
+| OctoTap | pas de CLI, pas de verrou entre instance ouverte et fichiers JSON : seule la lecture du profil est offerte, en option |
+| OctoTap (défauts relevés à la lecture) | un fichier de version plus récente est mis en quarantaine puis écrasé ; `key_combo` non contrôlé contre les raccourcis réservés ; démarrage manuel avec une cible « fenêtre active » |
