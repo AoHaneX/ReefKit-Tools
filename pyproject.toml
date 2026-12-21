@@ -7,7 +7,7 @@ name = "reefkit-tools"
 dynamic = ["version"]
 description = "CLI and local MCP server that connects AI assistants to the ReefKit applications."
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 license = "MIT"
 dependencies = [
     "mcp>=2.3,<3",
@@ -36,7 +36,7 @@ markers = ["e2e: runs against the real sibling applications (skipped when they a
 
 [tool.ruff]
 line-length = 120
-target-version = "py311"
+target-version = "py312"
 extend-exclude = ["src/reefkit_tools/connectors/octotap/vendor"]
 
 [tool.ruff.lint]
