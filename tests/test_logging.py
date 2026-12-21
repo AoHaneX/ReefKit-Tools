@@ -1,6 +1,6 @@
 import logging
 
-from reefkit_bridge.core.logging import _RedactFilter, redact
+from reefkit_tools.core.logging import _RedactFilter, redact
 
 
 def test_secrets_are_redacted_in_messages_and_tracebacks():

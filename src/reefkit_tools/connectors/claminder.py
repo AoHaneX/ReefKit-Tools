@@ -1,6 +1,6 @@
 """Claminder: tasks, day plan, birthdays and checklists through Claminder's own MCP connector.
 
-The Bridge never touches Claminder's database or services. It talks to the official MCP server, locally (the
+ReefKit Tools never touches Claminder's database or services. It talks to the official MCP server, locally (the
 ``Claminder.exe --mcp-stdio`` connector) or remotely (streamable HTTP). The token is read from an environment
 variable whose NAME is configured; it is never stored, logged or returned. Writes follow Claminder's own flow:
 ``propose_changes`` only prepares a numbered batch, ``apply_proposal`` applies it after the user's agreement.
@@ -15,11 +15,11 @@ from urllib.parse import urlparse
 from mcp import StdioServerParameters
 from pydantic import BaseModel, ConfigDict, Field
 
-from reefkit_bridge.connectors.base import CallContext, Connector, Status, ToolSpec
-from reefkit_bridge.core import discovery
-from reefkit_bridge.core.configuration import ClaminderConfig
-from reefkit_bridge.core.errors import BridgeError
-from reefkit_bridge.core.mcp_client import BearerAuth, McpHost
+from reefkit_tools.connectors.base import CallContext, Connector, Status, ToolSpec
+from reefkit_tools.core import discovery
+from reefkit_tools.core.configuration import ClaminderConfig
+from reefkit_tools.core.errors import ToolsError
+from reefkit_tools.core.mcp_client import BearerAuth, McpHost
 
 EXE = "Claminder.exe"
 LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
@@ -126,7 +126,7 @@ class ClaminderConnector(Connector):
         if cfg.mode == "http":
             if not cfg.url:
                 return Status(
-                    "not_configured", detail="No server URL. Run `reefkit-bridge config set claminder.url <url>`."
+                    "not_configured", detail="No server URL. Run `reefkit-tools config set claminder.url <url>`."
                 )
             parsed = urlparse(cfg.url)
             if parsed.scheme != "https" and not (parsed.scheme == "http" and parsed.hostname in LOCAL_HOSTS):
@@ -138,7 +138,7 @@ class ClaminderConnector(Connector):
         if deep:
             try:
                 version = await self._connect().server_version()
-            except BridgeError as error:
+            except ToolsError as error:
                 return Status("connection_error", detail=error.message)
             if version and not discovery.is_compatible(version, self.compatible):
                 return Status("incompatible", version, f"Server reports {version}, expected {self.compatible}.")
@@ -149,14 +149,14 @@ class ClaminderConnector(Connector):
         if self._host is None:
             token = self._token()
             if token is None:
-                raise BridgeError("unavailable", f"Environment variable {self.config.token_env} is not set.")
+                raise ToolsError("unavailable", f"Environment variable {self.config.token_env} is not set.")
             cfg = self.config
             if cfg.mode == "http":
                 self._host = McpHost(self.name, cfg.url or "", BearerAuth(token))
             else:
                 command = self._stdio_command()
                 if command is None:
-                    raise BridgeError("unavailable", f"{EXE} not found.")
+                    raise ToolsError("unavailable", f"{EXE} not found.")
                 env = {"CLAMINDER_MCP_TOKEN": token}
                 if cfg.home:
                     env["CLAMINDER_HOME"] = cfg.home
@@ -215,7 +215,7 @@ class ClaminderConnector(Connector):
         if not self._checked:
             version = await host.server_version()
             if version and not discovery.is_compatible(version, self.compatible):
-                raise BridgeError("unavailable", f"Claminder {version} is not supported (expected {self.compatible}).")
+                raise ToolsError("unavailable", f"Claminder {version} is not supported (expected {self.compatible}).")
             self._checked = True
         result = await host.call(tool, arguments, self.config.timeout_s)
         # Claminder reports business and auth errors inside a normal result.
@@ -223,5 +223,5 @@ class ClaminderConnector(Connector):
             error = result["error"]
             code = str(error.get("code", "error"))
             kind = "permission_denied" if code in ("unauthorized", "forbidden") else "tool_error"
-            raise BridgeError(kind, f"Claminder: {code}: {error.get('message', '')}".rstrip(": "))
+            raise ToolsError(kind, f"Claminder: {code}: {error.get('message', '')}".rstrip(": "))
         return result

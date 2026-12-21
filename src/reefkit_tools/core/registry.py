@@ -1,6 +1,6 @@
-"""The Bridge: owns the configuration, the connectors and their tools, and is the only place a tool is called.
+"""ReefKit Tools: owns the configuration, the connectors and their tools, and is the only place a tool is called.
 
-CLI and MCP both go through ``Bridge.call_tool``: same validation, same permissions, same result.
+CLI and MCP both go through ``Hub.call_tool``: same validation, same permissions, same result.
 """
 
 from __future__ import annotations
@@ -11,19 +11,19 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 
-import reefkit_bridge
-from reefkit_bridge.connectors.base import CallContext, Connector, Status, ToolSpec
-from reefkit_bridge.core.configuration import Config, config_path, load_config
-from reefkit_bridge.core.errors import BridgeError
+import reefkit_tools
+from reefkit_tools.connectors.base import CallContext, Connector, Status, ToolSpec
+from reefkit_tools.core.configuration import Config, config_path, load_config
+from reefkit_tools.core.errors import ToolsError
 
 LOG = logging.getLogger(__name__)
 
 
 def connector_classes() -> list[type[Connector]]:
     """The connectors this build ships. Static on purpose: nothing is ever loaded from a discovered folder."""
-    from reefkit_bridge.connectors.claminder import ClaminderConnector
-    from reefkit_bridge.connectors.octotap import OctotapConnector
-    from reefkit_bridge.connectors.shrimpit import ShrimpitConnector
+    from reefkit_tools.connectors.claminder import ClaminderConnector
+    from reefkit_tools.connectors.octotap import OctotapConnector
+    from reefkit_tools.connectors.shrimpit import ShrimpitConnector
 
     return [ShrimpitConnector, ClaminderConnector, OctotapConnector]
 
@@ -36,10 +36,10 @@ class _StatusParams(_NoParams):
     refresh: bool = False
 
 
-class Bridge:
+class Hub:
     def __init__(self, config: Config | None = None):
         self._explicit = config is not None
-        self.config_error: BridgeError | None = None
+        self.config_error: ToolsError | None = None
         self.config = config or self._load()
         self._signature = self._file_signature()
         self.connectors: dict[str, Connector] = {}
@@ -53,7 +53,7 @@ class Bridge:
         try:
             self.config_error = None
             return load_config()
-        except BridgeError as error:
+        except ToolsError as error:
             # Fail closed: a broken file must not widen access. Everything is off until it is fixed.
             self.config_error = error
             data = Config().model_dump()
@@ -103,7 +103,7 @@ class Bridge:
             return
         try:
             self.status[connector.id] = await connector.probe(deep)
-        except BridgeError as error:
+        except ToolsError as error:
             self.status[connector.id] = Status(_state_of(error), detail=error.message)
         except Exception as error:
             LOG.exception("probe of %s failed", connector.id)
@@ -115,7 +115,7 @@ class Bridge:
         return [
             ToolSpec(
                 "reefkit_status",
-                "ReefKit Bridge version and how many connectors are usable. refresh=true re-detects applications.",
+                "ReefKit Tools version and how many connectors are usable. refresh=true re-detects applications.",
                 _StatusParams,
                 "read",
                 self._tool_status,
@@ -135,19 +135,19 @@ class Bridge:
             found += [(connector.id, spec) for spec in connector.tools()]
         return found
 
-    def _usable(self, connector_id: str, spec: ToolSpec) -> BridgeError | None:
+    def _usable(self, connector_id: str, spec: ToolSpec) -> ToolsError | None:
         """None if the tool may be called now, else the reason it may not."""
         if connector_id == "core":
             return None
         connector = self.connectors[connector_id]
         status = self.status.get(connector_id)
         if not connector.config.enabled:
-            return BridgeError("permission_denied", f"The {connector.name} connector is disabled.")
+            return ToolsError("permission_denied", f"The {connector.name} connector is disabled.")
         if status is None or status.state not in ("available", "connection_error"):
             state = status.state if status else "not probed"
-            return BridgeError("unavailable", f"{connector.name} is {state}: {status.detail if status else ''}".strip())
+            return ToolsError("unavailable", f"{connector.name} is {state}: {status.detail if status else ''}".strip())
         if spec.permission == "write" and connector.config.read_only:
-            return BridgeError("permission_denied", f"{connector.name} is read-only in the configuration.")
+            return ToolsError("permission_denied", f"{connector.name} is read-only in the configuration.")
         return None
 
     def exposed_tools(self) -> list[ToolSpec]:
@@ -159,7 +159,7 @@ class Bridge:
     async def call_tool(self, name: str, arguments: dict[str, Any] | None, context: CallContext | None = None) -> Any:
         found = next(((cid, spec) for cid, spec in self._all_tools() if spec.name == name), None)
         if found is None:
-            raise BridgeError("invalid_input", f"Unknown tool: {name}")
+            raise ToolsError("invalid_input", f"Unknown tool: {name}")
         connector_id, spec = found
         denied = self._usable(connector_id, spec)
         if denied:
@@ -168,16 +168,16 @@ class Bridge:
             params = spec.params.model_validate(arguments or {})
         except ValidationError as error:
             fields = "; ".join(f"{'.'.join(map(str, e['loc'])) or 'input'}: {e['msg']}" for e in error.errors())
-            raise BridgeError("invalid_input", f"{name}: {fields}") from None
+            raise ToolsError("invalid_input", f"{name}: {fields}") from None
         try:
             result = await spec.handler(params, context or CallContext())
-        except BridgeError as error:
+        except ToolsError as error:
             if error.code in ("connection_error", "timeout") and connector_id in self.status:
                 self.status[connector_id] = Status("connection_error", self.status[connector_id].version, error.message)
             raise
         except Exception as error:
             LOG.exception("tool %s failed", name)
-            raise BridgeError("internal", f"{name}: unexpected {type(error).__name__}; see the log.") from error
+            raise ToolsError("internal", f"{name}: unexpected {type(error).__name__}; see the log.") from error
         if connector_id in self.status and self.status[connector_id].state == "connection_error":
             self.status[connector_id] = Status("available", self.status[connector_id].version)
         return result
@@ -203,7 +203,7 @@ class Bridge:
             await self.refresh()
         rows = self.summary()
         result: dict[str, Any] = {
-            "version": reefkit_bridge.__version__,
+            "version": reefkit_tools.__version__,
             "connectors": {r["id"]: r["state"] for r in rows},
             "tools": len(self.exposed_tools()),
         }
@@ -219,5 +219,5 @@ class Bridge:
             await connector.aclose()
 
 
-def _state_of(error: BridgeError) -> str:
+def _state_of(error: ToolsError) -> str:
     return {"unavailable": "not_installed", "config_error": "not_configured"}.get(error.code, "connection_error")

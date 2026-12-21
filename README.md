@@ -1,6 +1,6 @@
-# ReefKit Bridge
+# ReefKit Tools
 
-ReefKit Bridge est un petit programme local qui permet à un assistant IA (ou à vous, en ligne de commande) d'utiliser
+ReefKit Tools est un petit programme local qui permet à un assistant IA (ou à vous, en ligne de commande) d'utiliser
 les applications de la suite ReefKit. On le connecte **une seule fois** à l'assistant ; chaque application compatible
 installée sur le PC s'ajoute ensuite à ses outils, dans la limite des permissions que vous avez accordées.
 
@@ -20,10 +20,10 @@ Une application absente ou en panne n'empêche pas les autres de fonctionner : s
 ## Démarrage rapide
 
 ```powershell
-reefkit-bridge doctor                          # que voit le Bridge sur ce PC ?
-reefkit-bridge config add-dir "C:\Users\moi\Images"   # autoriser un dossier pour Shrimp'It
-reefkit-bridge shrimpit compress photo.png --quality 80
-reefkit-bridge mcp                             # serveur MCP (lancé par l'assistant, pas à la main)
+reefkit-tools doctor                          # que voit ReefKit Tools sur ce PC ?
+reefkit-tools config add-dir "C:\Users\moi\Images"   # autoriser un dossier pour Shrimp'It
+reefkit-tools shrimpit compress photo.png --quality 80
+reefkit-tools mcp                             # serveur MCP (lancé par l'assistant, pas à la main)
 ```
 
 Connecter un assistant : [docs/mcp.md](docs/mcp.md#connecter-un-client). Toutes les commandes : [docs/cli.md](docs/cli.md).

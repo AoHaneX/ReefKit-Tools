@@ -2,9 +2,9 @@ import json
 
 import pytest
 
-from reefkit_bridge import __version__
-from reefkit_bridge.cli import main
-from reefkit_bridge.core import configuration as cfg
+from reefkit_tools import __version__
+from reefkit_tools.cli import main
+from reefkit_tools.core import configuration as cfg
 from tests.conftest import make_config
 from tests.test_octotap import SERIES
 
@@ -20,7 +20,7 @@ def cli(capsys, *argv):
 def test_version_and_help(capsys):
     with pytest.raises(SystemExit) as exit_:
         main(["--version"])
-    assert exit_.value.code == 0 and f"reefkit-bridge {__version__}" in capsys.readouterr().out
+    assert exit_.value.code == 0 and f"reefkit-tools {__version__}" in capsys.readouterr().out
     with pytest.raises(SystemExit) as exit_:
         main(["shrimpit", "--help"])
     assert exit_.value.code == 0 and "compress" in capsys.readouterr().out

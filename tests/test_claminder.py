@@ -6,9 +6,9 @@ import pytest
 import uvicorn
 from mcp.server import MCPServer
 
-from reefkit_bridge.connectors.base import CallContext
-from reefkit_bridge.core.errors import BridgeError
-from reefkit_bridge.core.registry import Bridge
+from reefkit_tools.connectors.base import CallContext
+from reefkit_tools.core.errors import ToolsError
+from reefkit_tools.core.registry import Hub
 from tests.conftest import make_config, run
 
 TOKEN = "clm_FICTITIOUS-token-0123456789"
@@ -24,20 +24,20 @@ def stdio(command, **extra):
 
 
 async def start(config):
-    bridge = Bridge(config)
-    await bridge.refresh()
-    return bridge
+    hub = Hub(config)
+    await hub.refresh()
+    return hub
 
 
-def state(bridge):
-    return next(r for r in bridge.summary() if r["id"] == "claminder")
+def state(hub):
+    return next(r for r in hub.summary() if r["id"] == "claminder")
 
 
 def test_not_configured_until_a_token_variable_exists(fake_claminder):
     async def scenario():
-        bridge = await start(stdio(fake_claminder))
-        assert state(bridge)["state"] == "not_configured" and "CLAMINDER_MCP_TOKEN" in state(bridge)["detail"]
-        assert not [n for n in bridge.tool_names() if n.startswith("claminder")]
+        hub = await start(stdio(fake_claminder))
+        assert state(hub)["state"] == "not_configured" and "CLAMINDER_MCP_TOKEN" in state(hub)["detail"]
+        assert not [n for n in hub.tool_names() if n.startswith("claminder")]
 
     run(scenario())
 
@@ -54,80 +54,80 @@ def test_http_mode_needs_a_url_and_refuses_clear_text_remote_urls(token):
 
 def test_read_only_by_default_so_writes_are_neither_listed_nor_accepted(fake_claminder, token):
     async def scenario():
-        bridge = await start(stdio(fake_claminder))
-        names = bridge.tool_names()
+        hub = await start(stdio(fake_claminder))
+        names = hub.tool_names()
         assert "claminder_search_tasks" in names and "claminder_propose_changes" not in names
-        with pytest.raises(BridgeError) as error:
-            await bridge.call_tool("claminder_apply_proposal", {"batch": "B1"})
+        with pytest.raises(ToolsError) as error:
+            await hub.call_tool("claminder_apply_proposal", {"batch": "B1"})
         assert error.value.code == "permission_denied"
-        await bridge.aclose()
+        await hub.aclose()
 
     run(scenario())
 
 
 def test_reads_and_the_propose_then_apply_flow(fake_claminder, token):
     async def scenario():
-        bridge = await start(stdio(fake_claminder, read_only=False))
-        found = await bridge.call_tool("claminder_search_tasks", {"query": "plants"})
+        hub = await start(stdio(fake_claminder, read_only=False))
+        found = await hub.call_tool("claminder_search_tasks", {"query": "plants"})
         assert found["items"][0]["id"] == "T2BBBB"
-        assert (await bridge.call_tool("claminder_get_tasks", {"ids": ["T1AAAA", "NOPE"]}))["missing"] == ["NOPE"]
-        proposal = await bridge.call_tool(
+        assert (await hub.call_tool("claminder_get_tasks", {"ids": ["T1AAAA", "NOPE"]}))["missing"] == ["NOPE"]
+        proposal = await hub.call_tool(
             "claminder_propose_changes",
             {"operations": [{"op": "task.create", "title": "Call Anna"}], "idempotency_key": "chat:1"},
         )
-        assert proposal["batch"] == "B1" and "auto_applied" not in proposal  # nothing applied by the Bridge
-        applied = await bridge.call_tool("claminder_apply_proposal", {"batch": proposal["batch"], "selection": "tout"})
+        assert proposal["batch"] == "B1" and "auto_applied" not in proposal  # nothing applied by ReefKit Tools
+        applied = await hub.call_tool("claminder_apply_proposal", {"batch": proposal["batch"], "selection": "tout"})
         assert applied["applied"] == 1
-        await bridge.aclose()
+        await hub.aclose()
 
     run(scenario())
 
 
 def test_auto_applied_is_passed_through_untouched(fake_claminder, token):
     async def scenario():
-        bridge = await start(stdio([*fake_claminder, "--mode", "auto"], read_only=False))
-        proposal = await bridge.call_tool(
+        hub = await start(stdio([*fake_claminder, "--mode", "auto"], read_only=False))
+        proposal = await hub.call_tool(
             "claminder_propose_changes", {"operations": [{"op": "task.create", "title": "x"}]}
         )
         assert proposal["auto_applied"] is True and proposal["created"] == ["T9NEW"]
-        await bridge.aclose()
+        await hub.aclose()
 
     run(scenario())
 
 
 def test_dry_run_never_calls_a_write_tool(fake_claminder, token):
     async def scenario():
-        bridge = await start(stdio([*fake_claminder, "--mode", "unauthorized"], read_only=False))
-        plan = await bridge.call_tool(
+        hub = await start(stdio([*fake_claminder, "--mode", "unauthorized"], read_only=False))
+        plan = await hub.call_tool(
             "claminder_propose_changes",
             {"operations": [{"op": "task.create", "title": "x"}]},
             CallContext(dry_run=True),
         )
         assert plan["dry_run"] is True  # the server would have answered "unauthorized": it was not contacted
-        await bridge.aclose()
+        await hub.aclose()
 
     run(scenario())
 
 
 def test_errors_reported_inside_results_become_errors(fake_claminder, token):
     async def scenario():
-        bridge = await start(stdio([*fake_claminder, "--mode", "unauthorized"]))
-        with pytest.raises(BridgeError) as error:
-            await bridge.call_tool("claminder_search_tasks", {})
+        hub = await start(stdio([*fake_claminder, "--mode", "unauthorized"]))
+        with pytest.raises(ToolsError) as error:
+            await hub.call_tool("claminder_search_tasks", {})
         assert error.value.code == "permission_denied" and error.value.exit_code == 3
-        await bridge.aclose()
+        await hub.aclose()
 
     run(scenario())
 
 
 def test_an_unsupported_server_version_is_refused(fake_claminder, token):
     async def scenario():
-        bridge = Bridge(stdio([*fake_claminder, "--fake-version", "5.0.0"]))
-        await bridge.refresh(deep=True)
-        assert state(bridge)["state"] == "incompatible"
-        await bridge.aclose()
+        hub = Hub(stdio([*fake_claminder, "--fake-version", "5.0.0"]))
+        await hub.refresh(deep=True)
+        assert state(hub)["state"] == "incompatible"
+        await hub.aclose()
         shallow = await start(stdio([*fake_claminder, "--fake-version", "5.0.0"]))
-        with pytest.raises(BridgeError) as error:
+        with pytest.raises(ToolsError) as error:
             await shallow.call_tool("claminder_search_tasks", {})
         assert error.value.code == "unavailable"
         await shallow.aclose()
@@ -137,13 +137,13 @@ def test_an_unsupported_server_version_is_refused(fake_claminder, token):
 
 def test_the_token_never_appears_in_results_status_or_errors(fake_claminder, token, capfd):
     async def scenario():
-        bridge = await start(stdio(fake_claminder, read_only=False))
-        seen = [await bridge.call_tool("claminder_context", {}), bridge.summary(), bridge.config.model_dump()]
+        hub = await start(stdio(fake_claminder, read_only=False))
+        seen = [await hub.call_tool("claminder_context", {}), hub.summary(), hub.config.model_dump()]
         broken = await start(stdio(["no-such-program"], read_only=False))
-        with pytest.raises(BridgeError) as error:
+        with pytest.raises(ToolsError) as error:
             await broken.call_tool("claminder_context", {})
         seen.append(error.value.message)
-        await bridge.aclose()
+        await hub.aclose()
         return str(seen)
 
     assert TOKEN not in run(scenario())
@@ -199,20 +199,20 @@ def remote_url():
 
 def test_remote_server_over_http_with_a_bearer_token(remote_url, token):
     async def scenario():
-        bridge = await start(make_config(claminder={"mode": "http", "url": remote_url}))
-        found = await bridge.call_tool("claminder_search_tasks", {})
+        hub = await start(make_config(claminder={"mode": "http", "url": remote_url}))
+        found = await hub.call_tool("claminder_search_tasks", {})
         assert found["items"][0]["id"] == "T1REMOTE"
-        await bridge.aclose()
+        await hub.aclose()
 
     run(scenario())
 
 
 def test_remote_server_refusing_the_token_and_unreachable_server_are_connection_errors(remote_url, monkeypatch):
     async def attempt(url):
-        bridge = await start(make_config(claminder={"mode": "http", "url": url}))
-        with pytest.raises(BridgeError) as error:
-            await bridge.call_tool("claminder_search_tasks", {})
-        await bridge.aclose()
+        hub = await start(make_config(claminder={"mode": "http", "url": url}))
+        with pytest.raises(ToolsError) as error:
+            await hub.call_tool("claminder_search_tasks", {})
+        await hub.aclose()
         return error.value
 
     monkeypatch.setenv("CLAMINDER_MCP_TOKEN", "clm_wrong")

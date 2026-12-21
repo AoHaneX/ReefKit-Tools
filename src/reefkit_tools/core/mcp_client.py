@@ -16,8 +16,8 @@ import httpx2
 from mcp import Client, ConnectionClosedError, MCPError, RequestTimeoutError, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
-from reefkit_bridge.core.configuration import bridge_home
-from reefkit_bridge.core.errors import BridgeError
+from reefkit_tools.core.configuration import tools_home
+from reefkit_tools.core.errors import ToolsError
 
 LOG = logging.getLogger(__name__)
 CONNECT_TIMEOUT_S = 60
@@ -46,7 +46,7 @@ class McpHost:
 
     @property
     def log_path(self):
-        return bridge_home() / "logs" / f"{self.label.lower().replace(' ', '-').replace(chr(39), '')}.log"
+        return tools_home() / "logs" / f"{self.label.lower().replace(' ', '-').replace(chr(39), '')}.log"
 
     def _open_log(self):
         """A child's stderr goes to a bounded log file, never to our stdout and not as noise on the terminal."""
@@ -88,10 +88,10 @@ class McpHost:
                 return await asyncio.wait_for(asyncio.shield(ready), CONNECT_TIMEOUT_S)
             except TimeoutError:
                 await self._drop()
-                raise BridgeError("timeout", f"{self.label}: no answer while connecting.") from None
+                raise ToolsError("timeout", f"{self.label}: no answer while connecting.") from None
             except BaseException as error:
                 await self._drop()
-                raise BridgeError(
+                raise ToolsError(
                     "connection_error", f"{self.label}: cannot connect ({_leaf(error)}). Details: {self.log_path}"
                 ) from error
 
@@ -118,15 +118,15 @@ class McpHost:
                 result = await client.call_tool(tool, arguments)
         except TimeoutError:
             await self._drop()  # a stuck server must not keep a half-finished request alive
-            raise BridgeError("timeout", f"{self.label}: {tool} did not finish within {timeout:g} s.") from None
+            raise ToolsError("timeout", f"{self.label}: {tool} did not finish within {timeout:g} s.") from None
         except (ConnectionClosedError, RequestTimeoutError) as error:
             await self._drop()
-            raise BridgeError("connection_error", f"{self.label}: the connection was lost ({_leaf(error)}).") from error
+            raise ToolsError("connection_error", f"{self.label}: the connection was lost ({_leaf(error)}).") from error
         except MCPError as error:
-            raise BridgeError("tool_error", f"{self.label}: {error.message}") from error
+            raise ToolsError("tool_error", f"{self.label}: {error.message}") from error
         except Exception as error:
             await self._drop()
-            raise BridgeError("connection_error", f"{self.label}: {_leaf(error)}") from error
+            raise ToolsError("connection_error", f"{self.label}: {_leaf(error)}") from error
         return unwrap(self.label, result)
 
     async def aclose(self) -> None:
@@ -137,7 +137,7 @@ class McpHost:
 def unwrap(label: str, result: Any) -> Any:
     text = " ".join(c.text for c in result.content if getattr(c, "type", "") == "text")
     if result.is_error:
-        raise BridgeError("tool_error", f"{label}: {text or 'the tool failed'}")
+        raise ToolsError("tool_error", f"{label}: {text or 'the tool failed'}")
     data = result.structured_content
     if data is None:
         try:

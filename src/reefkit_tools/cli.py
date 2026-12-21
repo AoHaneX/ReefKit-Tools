@@ -1,4 +1,4 @@
-"""Command line: a thin layer over ``Bridge.call_tool``, the same entry point the MCP server uses."""
+"""Command line: a thin layer over ``Hub.call_tool``, the same entry point the MCP server uses."""
 
 from __future__ import annotations
 
@@ -11,13 +11,13 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-import reefkit_bridge
-from reefkit_bridge.connectors.base import CallContext
-from reefkit_bridge.core import configuration as cfg
-from reefkit_bridge.core import discovery
-from reefkit_bridge.core.errors import BridgeError
-from reefkit_bridge.core.logging import setup_logging
-from reefkit_bridge.core.registry import Bridge
+import reefkit_tools
+from reefkit_tools.connectors.base import CallContext
+from reefkit_tools.core import configuration as cfg
+from reefkit_tools.core import discovery
+from reefkit_tools.core.errors import ToolsError
+from reefkit_tools.core.logging import setup_logging
+from reefkit_tools.core.registry import Hub
 
 EPILOG = """codes de sortie : 0 succès · 1 échec de l'outil · 2 usage · 3 permission refusée · 4 connecteur indisponible
 · 5 connexion ou délai · 6 entrée invalide · 7 configuration"""
@@ -41,7 +41,7 @@ def _json_arg(path: str) -> Any:
         text = sys.stdin.read() if path == "-" else Path(path).read_text(encoding="utf-8")
         return json.loads(text)
     except (OSError, ValueError) as error:
-        raise BridgeError("invalid_input", f"Cannot read JSON from {path}: {error}") from error
+        raise ToolsError("invalid_input", f"Cannot read JSON from {path}: {error}") from error
 
 
 # ---------------------------------------------------------------------------------------------- parser
@@ -53,12 +53,12 @@ def build_parser() -> argparse.ArgumentParser:
     common.add_argument("--dry-run", action="store_true", default=argparse.SUPPRESS, help="simule sans rien modifier")
 
     parser = argparse.ArgumentParser(
-        prog="reefkit-bridge",
-        description="ReefKit Bridge : une CLI et un serveur MCP local pour les applications ReefKit.",
+        prog="reefkit-tools",
+        description="ReefKit Tools : une CLI et un serveur MCP local pour les applications ReefKit.",
         epilog=EPILOG,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    parser.add_argument("--version", action="version", version=f"reefkit-bridge {reefkit_bridge.__version__}")
+    parser.add_argument("--version", action="version", version=f"reefkit-tools {reefkit_tools.__version__}")
     parser.add_argument("--json", action="store_true", help="sortie JSON")
     parser.add_argument("--dry-run", action="store_true", help="simule sans rien modifier")
     top = parser.add_subparsers(dest="command", metavar="commande", required=True)
@@ -127,7 +127,7 @@ def _call(ns: argparse.Namespace) -> tuple[str, dict[str, Any], str | None]:
     try:
         arguments = json.loads(ns.args)
     except ValueError as error:
-        raise BridgeError("invalid_input", f"--args is not valid JSON: {error}") from error
+        raise ToolsError("invalid_input", f"--args is not valid JSON: {error}") from error
     return ns.tool, arguments, None
 
 
@@ -256,14 +256,14 @@ def _claminder(top: Any, leaf: Callable) -> None:
     def apply(ns: argparse.Namespace):
         if not ns.yes:
             if not sys.stdin.isatty():
-                raise BridgeError("usage", "Applying a batch needs --yes (no terminal to ask you).")
+                raise ToolsError("usage", "Applying a batch needs --yes (no terminal to ask you).")
             if input(f"Apply batch {ns.batch} ({ns.selection})? [y/N] ").strip().lower() not in (
                 "y",
                 "yes",
                 "o",
                 "oui",
             ):
-                raise BridgeError("usage", "Cancelled.")
+                raise ToolsError("usage", "Cancelled.")
         return "claminder_apply_proposal", {"batch": ns.batch, "selection": ns.selection}, cid
 
     q = leaf(sub, "apply", "applique un lot proposé, après votre accord", apply)
@@ -361,26 +361,26 @@ def _connectors_ro(ns: argparse.Namespace) -> Any:
 
 
 async def _connectors_list(ns: argparse.Namespace) -> Any:
-    bridge = Bridge()
+    hub = Hub()
     try:
-        await bridge.refresh()
-        return bridge.summary()
+        await hub.refresh()
+        return hub.summary()
     finally:
-        await bridge.aclose()
+        await hub.aclose()
 
 
 async def _doctor(ns: argparse.Namespace) -> Any:
     import importlib.metadata as md
 
-    bridge = Bridge()
+    hub = Hub()
     try:
-        await bridge.refresh(deep=ns.deep)
+        await hub.refresh(deep=ns.deep)
         try:
             sdk = md.version("mcp")
         except md.PackageNotFoundError:
             sdk = "unknown"
         report = {
-            "version": reefkit_bridge.__version__,
+            "version": reefkit_tools.__version__,
             "python": platform.python_version(),
             "platform": platform.platform(),
             "frozen": bool(getattr(sys, "frozen", False)),
@@ -388,19 +388,19 @@ async def _doctor(ns: argparse.Namespace) -> Any:
             "config": {
                 "path": str(cfg.config_path()),
                 "exists": cfg.config_path().exists(),
-                "valid": bridge.config_error is None,
-                **({"error": bridge.config_error.message} if bridge.config_error else {}),
+                "valid": hub.config_error is None,
+                **({"error": hub.config_error.message} if hub.config_error else {}),
             },  # fmt: skip
             "launcher_home": str(discovery.launcher_home()) if discovery.launcher_home() else None,
-            "connectors": bridge.summary(),
+            "connectors": hub.summary(),
         }
         return report
     finally:
-        await bridge.aclose()
+        await hub.aclose()
 
 
 async def _mcp(ns: argparse.Namespace) -> Any:
-    from reefkit_bridge.mcp_server import serve
+    from reefkit_tools.mcp_server import serve
 
     await serve()
     return None
@@ -410,15 +410,15 @@ async def _mcp(ns: argparse.Namespace) -> Any:
 
 
 async def _run_tool(ns: argparse.Namespace, tool: str, arguments: dict[str, Any], connector: str | None) -> Any:
-    bridge = Bridge()
+    hub = Hub()
     try:
-        await bridge.refresh(only=connector)
+        await hub.refresh(only=connector)
         context = CallContext(
             dry_run=getattr(ns, "dry_run", False), extra_dirs=tuple(_abs(getattr(ns, "allow_dir", [])))
         )
-        return await bridge.call_tool(tool, arguments, context)
+        return await hub.call_tool(tool, arguments, context)
     finally:
-        await bridge.aclose()
+        await hub.aclose()
 
 
 def render(value: Any, indent: int = 0) -> str:
@@ -460,7 +460,7 @@ def main(argv: list[str] | None = None) -> int:
         else:
             tool, arguments, connector = ns.handler(ns)
             result = asyncio.run(_run_tool(ns, tool, arguments, connector))
-    except BridgeError as error:
+    except ToolsError as error:
         if as_json:
             print(json.dumps({"error": error.to_dict()}, ensure_ascii=False))
         else:

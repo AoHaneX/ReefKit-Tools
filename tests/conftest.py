@@ -13,7 +13,7 @@ FAKES = Path(__file__).parent / "fakes"
 
 @pytest.fixture(autouse=True)
 def isolated_home(tmp_path, monkeypatch):
-    monkeypatch.setenv("REEFKIT_BRIDGE_HOME", str(tmp_path / "bridge"))
+    monkeypatch.setenv("REEFKIT_TOOLS_HOME", str(tmp_path / "hub"))
     monkeypatch.setenv("REEFKIT_HOME", str(tmp_path / "launcher"))
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
     monkeypatch.delenv("CLAMINDER_MCP_TOKEN", raising=False)
@@ -37,7 +37,7 @@ def run(coro):
 
 def make_config(**sections):
     """``make_config(shrimpit={...}, claminder={...})`` -> Config, other connectors at their defaults."""
-    from reefkit_bridge.core.configuration import Config
+    from reefkit_tools.core.configuration import Config
 
     return Config.model_validate({"connectors": sections})
 

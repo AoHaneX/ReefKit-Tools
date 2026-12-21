@@ -10,23 +10,23 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from reefkit_bridge.core.errors import BridgeError
+from reefkit_tools.core.errors import ToolsError
 
 SCHEMA_VERSION = 1
 
 
-def bridge_home() -> Path:
-    """``REEFKIT_BRIDGE_HOME``, else ``%LOCALAPPDATA%\\ReefKit\\Bridge`` (the launcher's own data folder)."""
-    override = os.environ.get("REEFKIT_BRIDGE_HOME")
+def tools_home() -> Path:
+    """``REEFKIT_TOOLS_HOME``, else ``%LOCALAPPDATA%\\ReefKit\\Tools`` (the launcher's own data folder)."""
+    override = os.environ.get("REEFKIT_TOOLS_HOME")
     if override:
         return Path(override)
     if sys.platform == "win32" and os.environ.get("LOCALAPPDATA"):
-        return Path(os.environ["LOCALAPPDATA"]) / "ReefKit" / "Bridge"
-    return Path.home() / ".reefkit-bridge"
+        return Path(os.environ["LOCALAPPDATA"]) / "ReefKit" / "Tools"
+    return Path.home() / ".reefkit-tools"
 
 
 def config_path() -> Path:
-    return bridge_home() / "config.json"
+    return tools_home() / "config.json"
 
 
 class _Base(BaseModel):
@@ -58,7 +58,7 @@ class ClaminderConfig(ConnectorConfig):
 
 
 class OctotapConfig(ConnectorConfig):
-    workspace: str | None = None  # folder of generated macro files; default: <bridge home>/octotap/macros
+    workspace: str | None = None  # folder of generated macro files; default: <hub home>/octotap/macros
 
 
 class ConnectorsConfig(_Base):
@@ -80,15 +80,15 @@ def load_config(path: Path | None = None) -> Config:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
         if isinstance(data, dict) and isinstance(data.get("version"), int) and data["version"] > SCHEMA_VERSION:
-            raise BridgeError("config_error", f"{path.name} was written by a newer ReefKit Bridge")
+            raise ToolsError("config_error", f"{path.name} was written by a newer ReefKit Tools")
         return Config.model_validate(data)
-    except BridgeError:
+    except ToolsError:
         raise
     except (OSError, ValueError, ValidationError) as error:
-        raise BridgeError(
+        raise ToolsError(
             "config_error",
             f"Invalid configuration file {path}: {_short(error)}",
-            hint="Fix the file or run `reefkit-bridge config reset`.",
+            hint="Fix the file or run `reefkit-tools config reset`.",
         ) from error
 
 
@@ -105,7 +105,7 @@ def set_value(config: Config, key: str, raw: str) -> Config:
     connector, _, name = key.partition(".")
     data = config.model_dump()
     if connector not in data["connectors"] or name not in data["connectors"][connector]:
-        raise BridgeError("invalid_input", f"Unknown setting {key!r}", hint="See `reefkit-bridge config show`.")
+        raise ToolsError("invalid_input", f"Unknown setting {key!r}", hint="See `reefkit-tools config show`.")
     try:
         value: Any = json.loads(raw)
     except ValueError:
@@ -118,7 +118,7 @@ def unset_value(config: Config, key: str) -> Config:
     connector, _, name = key.partition(".")
     data = config.model_dump()
     if connector not in data["connectors"] or name not in data["connectors"][connector]:
-        raise BridgeError("invalid_input", f"Unknown setting {key!r}")
+        raise ToolsError("invalid_input", f"Unknown setting {key!r}")
     default = getattr(ConnectorsConfig(), connector).model_dump()[name]
     data["connectors"][connector][name] = default
     return _validated(data)
@@ -128,7 +128,7 @@ def revoke(config: Config, connector: str) -> Config:
     """Back to the safe defaults, with the connector switched off: no folder, no remote, no read-write."""
     data = config.model_dump()
     if connector not in data["connectors"]:
-        raise BridgeError("invalid_input", f"Unknown connector {connector!r}")
+        raise ToolsError("invalid_input", f"Unknown connector {connector!r}")
     data["connectors"][connector] = {
         **getattr(ConnectorsConfig(), connector).model_dump(),
         "enabled": False,
@@ -139,9 +139,9 @@ def revoke(config: Config, connector: str) -> Config:
 def add_allowed_dir(config: Config, folder: str) -> Config:
     path = Path(folder).expanduser().resolve()
     if not path.is_dir():
-        raise BridgeError("invalid_input", f"Not an existing folder: {folder}")
+        raise ToolsError("invalid_input", f"Not an existing folder: {folder}")
     if path == Path(path.anchor):
-        raise BridgeError("invalid_input", "A drive root cannot be allowed; choose a folder.")
+        raise ToolsError("invalid_input", "A drive root cannot be allowed; choose a folder.")
     dirs = [d for d in config.connectors.shrimpit.allowed_dirs if d != str(path)]
     return set_value(config, "shrimpit.allowed_dirs", json.dumps([*dirs, str(path)]))
 
@@ -150,7 +150,7 @@ def remove_allowed_dir(config: Config, folder: str) -> Config:
     path = str(Path(folder).expanduser().resolve())
     dirs = config.connectors.shrimpit.allowed_dirs
     if path not in dirs:
-        raise BridgeError("invalid_input", f"Not in the allowed folders: {folder}")
+        raise ToolsError("invalid_input", f"Not in the allowed folders: {folder}")
     return set_value(config, "shrimpit.allowed_dirs", json.dumps([d for d in dirs if d != path]))
 
 
@@ -158,7 +158,7 @@ def _validated(data: dict[str, Any]) -> Config:
     try:
         return Config.model_validate(data)
     except ValidationError as error:
-        raise BridgeError("config_error", f"Invalid value: {_short(error)}") from error
+        raise ToolsError("config_error", f"Invalid value: {_short(error)}") from error
 
 
 def _short(error: Exception) -> str:

@@ -25,7 +25,7 @@ class _RedactFilter(logging.Filter):
 
 
 def setup_logging() -> None:
-    level = os.environ.get("REEFKIT_BRIDGE_LOG", "warning").upper()
+    level = os.environ.get("REEFKIT_TOOLS_LOG", "warning").upper()
     handler = logging.StreamHandler(sys.stderr)
     handler.addFilter(_RedactFilter())
     handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
