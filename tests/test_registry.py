@@ -15,7 +15,7 @@ def states(hub):
     return {row["id"]: row["state"] for row in hub.summary()}
 
 
-def test_without_any_application_the_bridge_still_works():
+def test_without_any_application_reefkit_tools_still_works():
     async def scenario():
         hub = Hub()
         await hub.refresh()

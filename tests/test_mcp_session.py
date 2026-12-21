@@ -107,7 +107,7 @@ def test_cli_and_mcp_return_the_same_result(fake_shrimpit, tmp_path, capsys):
     assert json.loads(capsys.readouterr().out) == run(octotap_over_mcp())
 
 
-def test_a_child_writing_garbage_on_stdout_cannot_corrupt_the_bridge_stream(fake_shrimpit, tmp_path):
+def test_a_child_writing_garbage_on_stdout_cannot_corrupt_the_tools_stream(fake_shrimpit, tmp_path):
     folder = configure([*fake_shrimpit, "--mode", "noisy"], tmp_path)
 
     async def scenario():

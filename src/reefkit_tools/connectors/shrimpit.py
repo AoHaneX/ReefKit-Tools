@@ -97,7 +97,9 @@ class ShrimpitConnector(Connector):
         if self.config.command:
             return list(self.config.command)
         app = discovery.launcher_install("shrimpit", INNO_APP_ID)
-        folders = [app.path if app.path.is_dir() else app.path.parent] if app else []
+        root = (app.path if app.path.is_dir() else app.path.parent) if app else None
+        # Shrimp'It installed by ReefKit Launcher keeps its MCP server in a "mcp" sub-folder next to ShrimpIt.exe.
+        folders = [root / "mcp", root] if root else []
         found = discovery.find_executable(MCP_EXE, *folders)
         return [str(found.path)] if found else None
 
