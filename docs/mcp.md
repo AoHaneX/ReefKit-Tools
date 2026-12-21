@@ -58,7 +58,7 @@ ne fait que le rapporter.
 ## Connecter un client
 
 Dans tous les cas la configuration du client est la même, **sans dossier ni secret** : les permissions sont dans la
-configuration de ReefKit Tools. Exemple de chemin : `C:\Users\Jean Dupont\Outils\ReefKit\reefkit-tools.exe`.
+configuration de ReefKit Tools. Avec le launcher, le chemin permanent est `%LOCALAPPDATA%\ReefKit\bin\reefkit-tools\reefkit-tools.exe` (voir le [guide de connexion](connexion-assistants.md), qui contient aussi un prompt de configuration automatique).
 
 > **Seuls les résultats de la colonne « Statut » ont été vérifiés** (21 décembre 2026, sur un PC Windows 11, avec
 > l'exécutable compilé installé dans un dossier contenant des espaces et un accent). Ne comptez pas sur une compatibilité
@@ -67,10 +67,10 @@ configuration de ReefKit Tools. Exemple de chemin : `C:\Users\Jean Dupont\Outils
 | Client | Statut | Configuration |
 | --- | --- | --- |
 | SDK Python MCP 2.4.0 | **testé** : sessions stdio réelles (mode « handshake » et mode moderne), serveur Python et exécutable | `Client(StdioServerParameters(command="reefkit-tools.exe", args=["mcp"]))` |
-| Claude Code 2.1.353 | **connexion testée** : `claude mcp list` affiche « ✔ Connected » ; **appel d'un outil par le modèle non testé** (le processus imbriqué n'avait pas de session valide) | `claude mcp add --transport stdio --scope user reefkit -- "C:\…\reefkit-tools.exe" mcp` |
-| Codex (application de bureau et CLI) | **ajout testé** : `codex mcp add reefkit -- <exe> mcp` écrit l'entrée attendue dans un `CODEX_HOME` temporaire (votre configuration n'a pas été touchée) ; **connexion non testée** | `codex mcp add reefkit -- "C:\…\reefkit-tools.exe" mcp`, ou `[mcp_servers.reefkit]` avec `command` et `args = ['mcp']` dans `config.toml` ; augmenter `tool_timeout_sec` pour les gros lots |
-| Claude Desktop | non testé (installé, mais sans fichier de configuration à modifier sans risque) | dans `claude_desktop_config.json`, objet `mcpServers` : `"reefkit": {"command": "C:\\…\\reefkit-tools.exe", "args": ["mcp"]}` |
-| Google Antigravity | non testé (application graphique installée ; aucune automatisation fiable de son interface) | entrée `reefkit` dans `mcpServers` du fichier ouvert par *Manage MCP Servers › View raw config* ; `timeoutSeconds` pour les gros lots |
+| Claude Code 2.1.353 | **connexion testée** : `claude mcp list` affiche « ✔ Connected » avec le chemin permanent du launcher ; **appel d'un outil par le modèle non testé** (le processus imbriqué n'avait pas de session valide) | `claude mcp add --transport stdio --scope user reefkit -- "C:\…\reefkit-tools.exe" mcp` |
+| Codex CLI 0.167 | **testé de bout en bout** (21 décembre 2026) : un modèle a appelé `shrimpit_compress_images` via `reefkit` et produit un WebP (1 172 476 → 21 928 octets). En mode non interactif l'appel exige l'approbation de l'outil ; il a réussi avec `-c 'mcp_servers.reefkit.default_tools_approval_mode="approve"'` pour cette exécution seule | `codex mcp add reefkit -- "C:\…\reefkit-tools.exe" mcp`, ou `[mcp_servers.reefkit]` avec `command` et `args = ['mcp']` dans `config.toml` ; augmenter `tool_timeout_sec` pour les gros lots |
+| Claude Desktop | **configuré, non testé en session** : l'entrée a été ajoutée sans toucher aux autres serveurs, mais l'application doit être redémarrée pour la lire | dans `claude_desktop_config.json`, objet `mcpServers` : `"reefkit": {"command": "C:\\…\\reefkit-tools.exe", "args": ["mcp"]}` |
+| Google Antigravity | **configuré, non testé en session** (pas d'automatisation fiable de son interface) | entrée `reefkit` dans `mcpServers` du fichier de configuration MCP (`~/.gemini/config/mcp_config.json` sur le PC de vérification) ; `timeoutSeconds` pour les gros lots |
 | Grok Build | non installé, **non documenté ici** | aucune documentation vérifiée : si le client accepte un serveur MCP stdio, la forme est `command` + `args: ["mcp"]` |
 | Autres clients MCP | non testé | tout client stdio : commande `reefkit-tools.exe`, argument `mcp` |
 
