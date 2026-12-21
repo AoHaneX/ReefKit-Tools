@@ -51,4 +51,4 @@ reefkit-tools doctor
 
 ## Connecter un assistant
 
-Voir [docs/mcp.md](mcp.md#connecter-un-client).
+Voir le [guide de connexion](connexion-assistants.md) (pas à pas et prompt de configuration automatique) et [docs/mcp.md](mcp.md#connecter-un-client).
