@@ -133,6 +133,7 @@ Exemple détaillé : **SquidLink** (supposons qu'il expose un serveur MCP `squid
    class SquidlinkConfig(ConnectorConfig):
        command: list[str] | None = None  # explicit launch command (development)
 
+
    class ConnectorsConfig(_Base):
        ...
        squidlink: SquidlinkConfig = SquidlinkConfig()
@@ -144,7 +145,7 @@ Exemple détaillé : **SquidLink** (supposons qu'il expose un serveur MCP `squid
    class SquidlinkConnector(Connector):
        id, name, compatible, cli = "squidlink", "SquidLink", ">=0.1,<1", "Synchronisation ReefKit"
 
-       async def probe(self, deep: bool = False) -> Status: ...   # installé ? version ? configuré ?
+       async def probe(self, deep: bool = False) -> Status: ...  # installé ? version ? configuré ?
        def tools(self) -> list[ToolSpec]:
            return [ToolSpec("squidlink_status", "État de la synchro.", NoParams, "read", self._status)]
    ```
