@@ -112,18 +112,61 @@ fichiers à importer. Aucune macro n'est jamais exécutée par ReefKit Tools.
 
 ## Ajouter une application
 
-Exemple : SquidLink. Trois points d'entrée, aucun changement du cœur :
+Le cœur ne change pas : on ajoute un réglage, un connecteur et une ligne d'enregistrement.
 
-1. **Réglages** : dans `core/configuration.py`, ajouter `class SquidlinkConfig(ConnectorConfig)` et un champ `squidlink` dans
-   `ConnectorsConfig`.
-2. **Connecteur** : `connectors/squidlink.py`, une classe qui hérite de `Connector` (`id = "squidlink"`) avec `probe()` et
-   `tools()`. Selon l'application :
-   - elle a un serveur MCP : s'inspirer de `shrimpit.py` (`McpHost` + `StdioServerParameters`) ;
-   - elle n'en a pas : produire des fichiers, comme `octotap/`, ou lui en faire exposer un d'abord.
-3. **Enregistrement** : l'ajouter à `connector_classes()` dans `core/registry.py`.
+```mermaid
+flowchart TD
+    A{"L'application expose-t-elle<br/>un serveur MCP ou une CLI ?"}
+    A -->|"serveur MCP (stdio ou HTTP)"| M["Piloter le serveur : McpHost<br/>(modèle : shrimpit.py, claminder.py)"]
+    A -->|"CLI stable avec sortie JSON"| L["Lancer la CLI comme programme séparé,<br/>arguments fixes, jamais de shell"]
+    A -->|"rien"| F["Produire des fichiers à importer<br/>(modèle : octotap/) ou demander<br/>à l'application d'exposer une interface"]
+    M --> R["connector_classes() dans core/registry.py"]
+    L --> R
+    F --> R
+```
 
-Chaque outil : nom préfixé (`squidlink_…`), description courte, paramètres Pydantic avec `extra="forbid"`, permission
-`read` ou `write`. Toute écriture doit passer par la confirmation de l'application, ou par `confirm=true` si
-l'application n'en a pas. Ajouter ensuite : un faux serveur dans `tests/fakes/`, les tests d'états et de permissions
-(copier `tests/test_shrimpit.py`), une ligne dans les tableaux de [mcp.md](mcp.md) et de ce document, et une entrée dans la
-CLI (`_squidlink()` dans `cli.py`, qui doit seulement construire `(outil, arguments)`).
+Exemple détaillé : **SquidLink** (supposons qu'il expose un serveur MCP `squidlink-mcp.exe`).
+
+1. **Réglages** : dans `core/configuration.py`.
+
+   ```python
+   class SquidlinkConfig(ConnectorConfig):
+       command: list[str] | None = None  # explicit launch command (development)
+
+   class ConnectorsConfig(_Base):
+       ...
+       squidlink: SquidlinkConfig = SquidlinkConfig()
+   ```
+
+2. **Connecteur** : `connectors/squidlink.py`.
+
+   ```python
+   class SquidlinkConnector(Connector):
+       id, name, compatible, cli = "squidlink", "SquidLink", ">=0.1,<1", "Synchronisation ReefKit"
+
+       async def probe(self, deep: bool = False) -> Status: ...   # installé ? version ? configuré ?
+       def tools(self) -> list[ToolSpec]:
+           return [ToolSpec("squidlink_status", "État de la synchro.", NoParams, "read", self._status)]
+   ```
+
+   La détection passe par `discovery.launcher_install("squidlink")` puis `discovery.find_executable(...)` ; un
+   serveur MCP est piloté avec `McpHost` (voir `shrimpit.py`).
+3. **Enregistrement** : ajouter la classe à `connector_classes()` dans `core/registry.py`.
+4. **CLI** : un groupe `squidlink` dans `cli.py` qui se limite à construire `(outil, arguments, "squidlink")`.
+5. **Tests** : un faux serveur dans `tests/fakes/` (copier `fake_shrimpit.py`), les états et permissions (copier
+   `tests/test_shrimpit.py`), et un test `e2e` contre la vraie application, qui se saute si elle est absente.
+6. **Documentation** : une ligne dans les tableaux de [mcp.md](mcp.md) et de ce document, et le nom de l'application
+   dans `docs/launcher-integration.md` (applications détectées).
+
+Règles pour chaque outil : nom préfixé (`squidlink_…`), description courte, paramètres Pydantic avec `extra="forbid"`,
+permission `read` ou `write`. Toute écriture passe par la confirmation de l'application, ou par `confirm=true` si
+elle n'en a pas. Aucun outil n'exécute de commande libre ni ne modifie les permissions.
+
+| Application | Cas | Ce qu'il faut d'abord côté application |
+| --- | --- | --- |
+| SquidLink | serveur MCP | l'exposer en stdio, avec `--version` |
+| JellyTimer | à étudier | une interface sans fenêtre (CLI JSON ou serveur MCP) : sans elle, seulement des fichiers à importer |
+| Atelier CV | à étudier | idem ; les exports PDF peuvent rester côté application |
+| SharkSearch | à étudier | idem ; lecture seule d'abord |
+
+Ces trois derniers cas sont des pistes, pas des engagements : aucune de ces applications n'a été examinée pour cette version.
