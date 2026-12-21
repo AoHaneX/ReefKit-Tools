@@ -7,7 +7,10 @@ facultatives ; installez celles que vous voulez piloter.
 
 ## Obtenir le programme
 
-Quand une version sera publiée : télécharger `ReefKitTools-vX.Y.Z-win64.zip` et `SHA256SUMS.txt`, vérifier l'empreinte,
+**Avec ReefKit Launcher** (recommandé) : installer l'entrée « ReefKit Tools » ; la fiche donne les commandes à copier pour
+votre assistant ([docs/launcher-integration.md](launcher-integration.md)).
+
+**À la main** : télécharger `ReefKitTools-vX.Y.Z-win64.zip` et `SHA256SUMS.txt`, vérifier l'empreinte,
 extraire `reefkit-tools.exe` dans un dossier stable.
 
 ```powershell
@@ -17,8 +20,7 @@ Get-Content .\SHA256SUMS.txt
 
 L'exécutable n'est pas signé : Windows peut afficher « Windows a protégé votre ordinateur » (*Informations
 complémentaires* puis *Exécuter quand même*). La mise à jour consiste à remplacer le fichier ; la configuration est
-conservée (elle vit dans `%LOCALAPPDATA%\ReefKit\Tools`, hors du dossier du programme). À terme, l'installation et les
-mises à jour seront assurées par ReefKit Launcher ([docs/launcher-integration.md](launcher-integration.md)).
+conservée (elle vit dans `%LOCALAPPDATA%\ReefKit\Tools`, hors du dossier du programme).
 
 ## Premier réglage
 
@@ -34,7 +36,7 @@ reefkit-tools doctor
 | --- | --- | --- |
 | Shrimp'It | le serveur `shrimpit-mcp.exe` (voir [connecteurs](connectors.md#shrimpit)) et un dossier autorisé | `reefkit-tools config add-dir "C:\Users\moi\Images"` |
 | Claminder | un connecteur MCP (local ou distant) et un jeton dans une variable d'environnement | voir [Claminder](connectors.md#claminder) |
-| OctoTap | rien : ReefKit Tools écrit des fichiers dans son propre dossier | `octotap.workspace` pour le déplacer |
+| OctoTap | rien : ReefKit Tools écrit des fichiers dans son propre dossier ; la lecture de votre profil OctoTap est facultative | `octotap.workspace` pour déplacer le dossier ; `reefkit-tools config set octotap.profile_read true` pour lire vos macros (lecture seule) |
 
 ## Où sont les données
 

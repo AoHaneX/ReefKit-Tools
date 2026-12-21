@@ -7,7 +7,7 @@ py -3.13 -m venv .venv
 .venv\Scripts\python -m pip install -e ".[dev,build]"
 ```
 
-Python 3.11 minimum (3.13 validé). Dépendances d'exécution : `mcp` (>=2.3,<3, identique à Shrimp'It et Claminder),
+Python 3.12 minimum (3.12 et 3.13 validés, CI Windows). Dépendances d'exécution : `mcp` (>=2.3,<3, identique à Shrimp'It et Claminder),
 `pydantic`, `packaging`. Outils : `pytest`, `ruff`, `pyinstaller` (6.22). Versions installées lors du développement :
 mcp 2.4.0, pydantic 2.14.4, anyio 4.16.0, pytest 9.2.0, ruff 0.17.8.
 
