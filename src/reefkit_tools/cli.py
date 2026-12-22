@@ -112,6 +112,7 @@ def build_parser() -> argparse.ArgumentParser:
     _shrimpit(top, leaf)
     _claminder(top, leaf)
     _octotap(top, leaf)
+    _coralpick(top, leaf)
     return parser
 
 
@@ -188,7 +189,7 @@ def _shrimpit(top: Any, leaf: Callable) -> None:
 
 
 def _claminder(top: Any, leaf: Callable) -> None:
-    group = top.add_parser("claminder", help="tâches, planning, anniversaires, checklists")
+    group = top.add_parser("claminder")  # no help=: not advertised until Claminder is published
     sub = group.add_subparsers(dest="sub", metavar="action", required=True)
     cid = "claminder"
     leaf(sub, "context", "date, fuseau, étiquettes, mode d'écriture", lambda ns: ("claminder_context", {}, cid))
@@ -308,6 +309,71 @@ def _octotap(top: Any, leaf: Callable) -> None:
     q.add_argument("files", nargs="*")
     q.add_argument("--out", default="export")
     q.add_argument("--confirm", "--yes", action="store_true")
+
+
+def _coralpick(top: Any, leaf: Callable) -> None:
+    group = top.add_parser("coralpick", help="couleurs, palettes, harmonies, extraction et export")
+    sub = group.add_subparsers(dest="sub", metavar="action", required=True)
+    cid = "coralpick"
+
+    def tool(parent: Any, name: str, help_: str, tool_name: str, *fields: str) -> argparse.ArgumentParser:
+        def build(ns: argparse.Namespace):
+            arguments: dict[str, Any] = {}
+            _put(arguments, ns, *fields)
+            for path in ("image", "output_path"):
+                if path in arguments:
+                    arguments[path] = _abs([arguments[path]])[0]
+            return tool_name, arguments, cid
+
+        return leaf(parent, name, help_, build)
+
+    def confirm(p: argparse.ArgumentParser, help_: str) -> None:
+        p.add_argument("--confirm", "--yes", action="store_true", default=None, help=help_)
+
+    def allow(p: argparse.ArgumentParser) -> None:
+        p.add_argument(
+            "--allow-dir", action="append", default=[], help="dossier autorisé pour cette commande seulement"
+        )
+
+    tool(sub, "state", "couleur active, favoris, historique et palettes", "coralpick_get_state")
+    palette = sub.add_parser("palette", help="palettes enregistrées").add_subparsers(
+        dest="action", metavar="action", required=True
+    )
+    tool(palette, "show", "couleurs d'une palette", "coralpick_get_palette", "name").add_argument("name")
+    q = tool(palette, "save", "crée ou modifie une palette", "coralpick_save_palette", "name", "colors", "confirm")
+    q.add_argument("name")
+    q.add_argument("colors", nargs="+", metavar="#RRGGBB")
+    confirm(q, "remplace une palette existante")
+    q = tool(palette, "load", "affiche une palette dans CoralPick", "coralpick_load_palette", "name", "confirm")
+    q.add_argument("name")
+    confirm(q, "abandonne les couleurs non enregistrées")
+    favorite = sub.add_parser("favorite", help="favoris").add_subparsers(dest="action", metavar="action", required=True)
+    tool(favorite, "add", "ajoute une couleur aux favoris", "coralpick_add_favorite", "color").add_argument(
+        "color", nargs="?"
+    )
+    tool(sub, "harmonies", "harmonies d'une couleur", "coralpick_harmonies", "color").add_argument("color", nargs="?")
+    q = tool(sub, "extract", "couleurs dominantes d'une image", "coralpick_extract_colors",
+             "image", "count", "save_as", "confirm")  # fmt: skip
+    q.add_argument("image")
+    q.add_argument("--count", type=int)
+    q.add_argument("--save-as", help="enregistre aussi la palette sous ce nom")
+    confirm(q, "remplace une palette existante")
+    allow(q)
+    q = tool(sub, "compare", "écart entre deux couleurs (Delta E)", "coralpick_compare_colors", "first", "second")
+    q.add_argument("first")
+    q.add_argument("second")
+    q = tool(sub, "contrast", "contraste WCAG d'un texte sur un fond", "coralpick_check_contrast",
+             "foreground", "background")  # fmt: skip
+    q.add_argument("foreground")
+    q.add_argument("background")
+    q = tool(sub, "export", "exporte une palette", "coralpick_export_palette",
+             "format", "name", "colors", "output_path", "confirm")  # fmt: skip
+    q.add_argument("format", choices=["json", "css", "qss", "tailwind", "txt", "png"])
+    q.add_argument("--name", help="palette enregistrée (ou titre des couleurs données)")
+    q.add_argument("--color", dest="colors", action="append", metavar="#RRGGBB")
+    q.add_argument("-o", "--output", dest="output_path", help="fichier à écrire (sinon le texte est affiché)")
+    confirm(q, "remplace un fichier existant")
+    allow(q)
 
 
 # ---------------------------------------------------------------------------------------------- local commands

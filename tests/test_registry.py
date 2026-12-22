@@ -19,10 +19,10 @@ def test_without_any_application_reefkit_tools_still_works():
     async def scenario():
         hub = Hub()
         await hub.refresh()
-        assert states(hub) == {"shrimpit": "not_installed", "claminder": "not_installed", "octotap": "available"}
+        assert states(hub) == {"shrimpit": "not_installed", "octotap": "available", "coralpick": "not_installed"}
         names = hub.tool_names()
         assert names[:2] == ["reefkit_status", "reefkit_list_connectors"]
-        assert not any(n.startswith(("shrimpit", "claminder")) for n in names)
+        assert not any(n.startswith(("shrimpit", "claminder", "coralpick")) for n in names)
         assert (await hub.call_tool("reefkit_status", {}))["connectors"]["octotap"] == "available"
         with pytest.raises(ToolsError) as error:
             await hub.call_tool("shrimpit_info", {})

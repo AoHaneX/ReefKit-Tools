@@ -26,6 +26,27 @@ Shrimp'It plus ancienne n'a pas ce fichier : `doctor` dit alors « non installé
 ailleurs). Le serveur MCP seul reste disponible à part (`ShrimpIt-MCP-vX.Y.Z-win64.zip`).
 Garanties de Shrimp'It conservées : originaux jamais modifiés, 25 mégapixels en entrée, 400 en sortie, 100 fichiers par appel.
 
+## CoralPick
+
+**Demande à CoralPick** (`CoralPick.exe --api requête.json réponse.json`) : ReefKit Tools ne contient aucun calcul de
+couleur. CoralPick 1.1.0 ou plus (`>=1.1,<2`), lu dans `_internal\coralpick\assets\agent.json` à côté de l'exécutable : une
+version plus ancienne n'est **jamais lancée**, elle apparaît `incompatible`.
+
+**Détection** : réglage `coralpick.command` (développement : `["<python>", "-m", "coralpick"]`) ; sinon `CoralPick.exe` de
+l'installation enregistrée par le launcher ou par son installeur, sinon dans le `PATH`.
+
+| Situation | Effet d'une écriture |
+| --- | --- |
+| CoralPick ouvert | la demande passe par son tube local : la fenêtre applique, affiche et enregistre elle-même |
+| CoralPick fermé | `settings.json` est mis à jour sous un verrou que la fenêtre prend aussi en s'ouvrant |
+| CoralPick jamais ouvert | refus explicite : ouvrez-le une fois (un assistant du Microsoft Store écrirait dans une copie privée) |
+| `settings.json` illisible | refus : il n'est jamais remplacé par les valeurs par défaut |
+
+Une palette contient 10 couleurs au plus. Remplacer une palette ou un fichier, ou charger par-dessus des couleurs non
+enregistrées, renvoie `needs_confirmation` sans rien faire tant que `confirm` n'est pas donné. Images et exports doivent
+être dans un dossier autorisé (`config add-dir`, les mêmes que pour Shrimp'It). Extraction : pixels transparents ignorés,
+couleurs proches (ΔE 2000 < 8) réunies, proportion = part réelle de l'image (la somme peut être inférieure à 100 %).
+
 ## Claminder
 
 **Pilote** le connecteur MCP officiel, sans client Python ni accès aux bases :
@@ -57,8 +78,8 @@ temporaire, puis exerce le **vrai** connecteur de Claminder en stdio (lecture, p
 et le **vrai** serveur HTTP de Claminder sur `127.0.0.1` (mode `http`, jeton Bearer valide puis refusé).
 
 ReefKit Tools ne contourne jamais les services de Claminder : c'est le lot proposé (`propose_changes`) puis appliqué
-(`apply_proposal`) qui fait foi, avec la clé d'idempotence de Claminder. Claminder reste facultatif : sans lui, ses outils
-ne sont simplement pas proposés.
+(`apply_proposal`) qui fait foi, avec la clé d'idempotence de Claminder. Claminder n'est pas encore publié : sur un PC où il n'est pas
+installé, il n'apparaît ni dans les connecteurs, ni dans le diagnostic, ni dans l'aide de la CLI.
 
 ## OctoTap
 
@@ -108,6 +129,7 @@ fichiers à importer. Aucune macro n'est jamais exécutée par ReefKit Tools.
 | --- | --- | --- | --- |
 | Shrimp'It | 4 opérations sur le **vrai** serveur, dossiers, originaux intacts, panne et délai de sous-processus ; détection et conversion avec le `mcp\shrimpit-mcp.exe` d'une archive Shrimp'It extraite comme le fait le launcher | installation par le launcher d'une release publiée de Shrimp'It qui contient ce fichier | **élevée** ; une release de Shrimp'It qui livre le serveur est nécessaire pour la détection sans réglage |
 | Claminder | lecture, proposition, application sur le **vrai** connecteur avec compte fictif (stdio), puis HTTP + jeton Bearer sur le **vrai** serveur en local | OAuth ; l'exe `Claminder.exe --mcp-stdio` ; serveur distant réel ; application non publiée | **moyenne** (bêta) |
+| CoralPick | scénarios complets par MCP et CLI contre le **vrai** CoralPick et les deux exécutables construits, fenêtre ouverte et fermée | session avec un assistant réel ; fenêtre affichée à l'écran ; installeur | **élevée** ; une release de CoralPick 1.1.0 est nécessaire |
 | OctoTap | validation = règles d'OctoTap ; importeur officiel accepte les fichiers (FakeBackend) ; lecture d'un vrai profil créé par OctoTap, sans le modifier | import dans l'application graphique ; écriture dans le profil ; planification | **partielle par conception** : fichiers à importer, profil en lecture seule |
 
 ## Ajouter une application

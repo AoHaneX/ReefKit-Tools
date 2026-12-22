@@ -33,7 +33,7 @@ reefkit-tools connectors read-only <id> on|off
 reefkit-tools config show | path
 reefkit-tools config set <connecteur.clé> <valeur>     # ex. claminder.url https://…/mcp
 reefkit-tools config unset <connecteur.clé>
-reefkit-tools config add-dir <dossier>                 # autorise un dossier pour Shrimp'It
+reefkit-tools config add-dir <dossier>                 # autorise un dossier (images et exports)
 reefkit-tools config remove-dir <dossier>
 reefkit-tools config revoke <connecteur>               # désactive et efface ses accès
 reefkit-tools config reset
@@ -56,6 +56,26 @@ reefkit-tools shrimpit upscale  image.png --scale 2 --mode pixel_art
 Les fichiers de sortie sont de nouveaux fichiers ; les originaux ne sont jamais modifiés. Les chemins relatifs sont
 convertis en chemins absolus ; ils doivent se trouver dans un dossier autorisé. `--allow-dir <dossier>` autorise un
 dossier pour une seule commande (c'est vous qui le tapez ; un assistant ne peut pas le faire).
+
+## CoralPick
+
+```powershell
+reefkit-tools coralpick state                                   # couleur active, favoris, historique, palettes
+reefkit-tools coralpick palette show "Illustration marine"
+reefkit-tools coralpick palette save "Mer" "#08406E" "#F2674A" [--confirm]
+reefkit-tools coralpick palette load "Mer" [--confirm]
+reefkit-tools coralpick favorite add ["#08406E"]                # sans couleur : la couleur active
+reefkit-tools coralpick harmonies ["#F2674A"]
+reefkit-tools coralpick extract image.png [--count 10] [--save-as "Nom"] [--confirm]
+reefkit-tools coralpick compare "#08406E" "#1B998B"            # Delta E 2000
+reefkit-tools coralpick contrast "#FFFFFF" "#08406E"           # WCAG AA / AAA
+reefkit-tools coralpick export css --name "Mer" [-o theme.css] [--confirm]
+reefkit-tools coralpick export qss --color "#08406E" --color "#FFFFFF" -o theme.qss
+```
+
+Formats : `json`, `css` (variables), `qss` (PySide6 / Qt), `tailwind` (thème v4), `txt` (liste HEX), `png` (nuancier,
+`-o` obligatoire). `--confirm` n'est nécessaire que pour remplacer une palette ou un fichier existant, ou pour charger une
+palette par-dessus des couleurs non enregistrées. `--allow-dir <dossier>` autorise un dossier pour une seule commande.
 
 ## Claminder
 

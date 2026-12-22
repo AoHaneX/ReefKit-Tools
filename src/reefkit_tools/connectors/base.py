@@ -50,9 +50,11 @@ class Connector:
     name: str = ""
     compatible: str = ""  # PEP 440 specifier of supported application versions
     cli: str = ""  # one-line description of the CLI group
+    unlisted_until_found: bool = False  # application not published yet: only shown on a PC that has it
 
     def __init__(self, config: ConnectorConfig):
         self.config = config
+        self.shared_dirs: list[str] = []  # folders the user allowed with `config add-dir`
 
     async def probe(self, deep: bool = False) -> Status:
         """Availability without side effects. ``deep`` may start the application to check the connection."""
