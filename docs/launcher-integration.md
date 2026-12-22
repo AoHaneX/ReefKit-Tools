@@ -11,9 +11,12 @@ décision documentée dans `docs/ARCHITECTURE.md` du launcher). Pour un outil :
 
 - pas de bouton **Lancer** ni **Fermer**, pas de raccourci du menu Démarrer, pas de suivi d'instance ;
 - Installer, Mettre à jour et Désinstaller fonctionnent comme pour une application (ZIP portable, SHA-256 vérifié) ;
-- la fiche affiche les **applications compatibles détectées** (Shrimp'It, Claminder, OctoTap) et des **commandes à
-  copier** pour connecter un assistant : commande MCP, `claude mcp add …`, `codex mcp add …`, extrait JSON ;
-- le launcher **ne modifie jamais** les fichiers de configuration des assistants ;
+- à partir du launcher 1.2.0, ReefKit Tools a sa **page dédiée** (entrée sous Accueil) : connexion automatique des
+  assistants, prompt et configuration manuelle, état des connecteurs (`connectors list --json`), activation, lecture
+  seule et dossiers autorisés (via la CLI), diagnostic avec un vrai échange MCP ;
+- après confirmation de l'utilisateur, le launcher peut écrire l'entrée `reefkit` dans la configuration d'un assistant
+  (sauvegarde préalable, voir `docs/ARCHITECTURE.md` du launcher) ; il n'écrit jamais le fichier de configuration de
+  ReefKit Tools (il passe par la CLI) ;
 - le launcher entretient un **point de lancement permanent**, `%LOCALAPPDATA%\ReefKit\bin\reefkit-tools\reefkit-tools.exe`
   (une jonction vers le dossier de la version installée) : les commandes copiées pour les assistants ne changent jamais ;
   une mise à jour, manuelle ou automatique, ne demande aucune reconfiguration. Un assistant qui garde le serveur ouvert
@@ -50,7 +53,7 @@ diagnostic indique « installed but shrimpit-mcp.exe was not found ».
 | Sujet | État |
 | --- | --- |
 | `PATH` (taper `reefkit-tools` dans un terminal) | non géré ; les assistants MCP prennent un chemin complet |
-| Configuration directe des assistants | le launcher ne fait que proposer des commandes à copier |
+| Configuration directe des assistants | launcher 1.2.0 : automatique après confirmation ; le serveur n'enregistre pas quel client s'est connecté, donc la connexion n'est vérifiable que pour Claude Code et Grok Build |
 | Claminder | pas de release publiée : le launcher ne peut pas l'installer ; ReefKit Tools utilise une installation connue |
 | OctoTap | pas de CLI, pas de verrou entre instance ouverte et fichiers JSON : seule la lecture du profil est offerte, en option |
 | OctoTap (défauts relevés à la lecture) | un fichier de version plus récente est mis en quarantaine puis écrasé ; `key_combo` non contrôlé contre les raccourcis réservés ; démarrage manuel avec une cible « fenêtre active » |
