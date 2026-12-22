@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## 0.2.0 — non publié
+
+- Connecteur CoralPick (1.1.0 ou plus) : couleur active, favoris, historique, palettes, harmonies, extraction des
+  couleurs d'une image, Delta E, contraste WCAG, exports JSON, CSS, QSS, Tailwind, texte et PNG ; commandes
+  `reefkit-tools coralpick`. Les dossiers autorisés par `config add-dir` s'appliquent aussi à CoralPick.
+- Claminder, pas encore publié, n'est plus listé sur un PC où il n'est pas installé.
+
 ## 0.1.0 — 2026-12-21
 
 Première version.

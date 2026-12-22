@@ -18,6 +18,9 @@ fichier arbitraire. Un assistant ne peut donc pas élargir ses propres droits.
 - **Dossiers** : chaque chemin est absolu, résolu (liens symboliques et jonctions suivis), et doit se trouver dans un
   dossier autorisé, sinon `permission_denied` avant tout appel à l'application. Shrimp'It refait la même vérification de
   son côté (`--allow-dir`).
+- **CoralPick** : les chemins d'images et d'exports sont contrôlés avant qu'il les voie ; un export doit porter l'extension
+  de son format et ne remplace un fichier qu'avec `confirm`. Le tube local de la fenêtre (même compte Windows seulement)
+  n'accepte que la lecture et l'écriture des couleurs, jamais un chemin de fichier.
 - **Originaux intacts** : Shrimp'It n'écrit que de nouveaux fichiers (test sur le vrai serveur : empreinte de l'original
   inchangée).
 - **Lecture seule** : en lecture seule, les outils d'écriture ne sont ni listés ni acceptés.
@@ -64,6 +67,9 @@ parfois du texte saisi : l'activer revient à autoriser l'assistant à le lire. 
 copie dans le dossier de ReefKit Tools, que vous importez vous-même.
 
 ## Limites connues
+
+- `confirm=true` est donné par l'assistant : comme pour OctoTap et Claminder, rien ne prouve qu'il vous a demandé.
+  Passez CoralPick en lecture seule (`connectors read-only coralpick on`) si vous ne voulez aucune écriture.
 
 - Un assistant autorisé sur un dossier peut y lire et y créer des images ; ce n'est pas un bac à sable contre un
   assistant malveillant dans les dossiers qu'on lui confie.

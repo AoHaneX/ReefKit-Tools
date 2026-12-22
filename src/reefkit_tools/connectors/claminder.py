@@ -103,6 +103,7 @@ class ClaminderConnector(Connector):
     name = "Claminder"
     compatible = ">=0.1,<1"
     cli = "Tasks, day plan, birthdays, checklists and proposals"
+    unlisted_until_found = True
 
     def __init__(self, config: ClaminderConfig):
         super().__init__(config)

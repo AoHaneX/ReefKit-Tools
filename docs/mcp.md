@@ -15,6 +15,10 @@ proposés. Les noms sont préfixés par l'application.
 | `reefkit_list_connectors` | chaque connecteur : état, version, détail, outils | non |
 | `shrimpit_info` | dossiers autorisés, formats, limites | non |
 | `shrimpit_compress_images` `_convert_images` `_resize_images` `_upscale_images` | traitement d'images (nouveaux fichiers) | oui |
+| `coralpick_get_state` `_get_palette` `_harmonies` | couleur active, favoris, historique, palettes, harmonies | non |
+| `coralpick_extract_colors` | couleurs dominantes d'une image et leur proportion ; `save_as` les enregistre | non (`save_as` : oui) |
+| `coralpick_compare_colors` `_check_contrast` | écart Delta E 2000 ; contraste WCAG AA/AAA | non |
+| `coralpick_save_palette` `_add_favorite` `_load_palette` `_export_palette` | écriture ; **remplacer demande `confirm=true`** | oui |
 | `claminder_context` | **à appeler en premier** : date, fuseau, étiquettes, mode d'écriture | non |
 | `claminder_search_tasks` `_get_tasks` `_get_day_plan` `_list_birthdays` `_list_checklists` `_list_trash` `_list_proposals` | consultation | non |
 | `claminder_propose_changes` | prépare un lot numéroté, ne change rien | oui |

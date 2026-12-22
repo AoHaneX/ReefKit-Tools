@@ -22,10 +22,11 @@ LOG = logging.getLogger(__name__)
 def connector_classes() -> list[type[Connector]]:
     """The connectors this build ships. Static on purpose: nothing is ever loaded from a discovered folder."""
     from reefkit_tools.connectors.claminder import ClaminderConnector
+    from reefkit_tools.connectors.coralpick import CoralpickConnector
     from reefkit_tools.connectors.octotap import OctotapConnector
     from reefkit_tools.connectors.shrimpit import ShrimpitConnector
 
-    return [ShrimpitConnector, ClaminderConnector, OctotapConnector]
+    return [ShrimpitConnector, ClaminderConnector, OctotapConnector, CoralpickConnector]
 
 
 class _NoParams(BaseModel):
@@ -75,6 +76,7 @@ class Hub:
             old = self.connectors.get(cls.id)
             if old is None or old.config != section:
                 self.connectors[cls.id] = cls(section)
+            self.connectors[cls.id].shared_dirs = list(self.config.connectors.shrimpit.allowed_dirs)
 
     async def refresh(self, deep: bool = False, only: str | None = None) -> bool:
         """Reload the configuration and re-probe the connectors (one with ``only``); True if the tool list changed."""
@@ -192,6 +194,8 @@ class Hub:
         rows = []
         for connector in self.connectors.values():
             status = self.status.get(connector.id) or Status("not_configured", detail="Not probed yet.")
+            if connector.unlisted_until_found and status.state == "not_installed":
+                continue
             row = {"id": connector.id, "name": connector.name, **{k: v for k, v in asdict(status).items() if v}}
             row["read_only"] = connector.config.read_only
             row["tools"] = names.get(connector.id, [])
