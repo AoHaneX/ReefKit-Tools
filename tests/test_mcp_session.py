@@ -67,7 +67,7 @@ def test_discovery_schemas_results_and_errors_over_a_real_stdio_session(fake_shr
 
             status = await client.call_tool("reefkit_status", {})
             assert status.structured_content["connectors"] == {
-                "shrimpit": "available", "claminder": "not_installed", "octotap": "available"}  # fmt: skip
+                "shrimpit": "available", "octotap": "available", "coralpick": "not_installed"}  # fmt: skip
 
             source = str(folder / "a.png")
             done = await client.call_tool("shrimpit_compress_images", {"inputs": [source], "quality": 70})

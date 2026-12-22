@@ -33,6 +33,7 @@ flowchart LR
     T -- lit le chemin --> S[Shrimp'It\nmcp\shrimpit-mcp.exe]
     T -- lit le chemin --> C[Claminder]
     T -- lit le chemin --> O[OctoTap]
+    T -- lit le chemin --> P[CoralPick]
     A[Assistant IA] -- stdio MCP --> T
 ```
 
@@ -47,6 +48,12 @@ commande). L'entrée `reefkit-tools` du catalogue du launcher pointe sur `AoHane
 Le serveur MCP de Shrimp'It est livré **dans le dossier de l'application** (`mcp\shrimpit-mcp.exe`) à partir de la
 version 1.4.0 (publiée le 2026-12-21). ReefKit Tools le cherche dans `<dossier de ShrimpIt.exe>\mcp` puis à côté de `ShrimpIt.exe`. Avant 1.4.0, le
 diagnostic indique « installed but shrimpit-mcp.exe was not found ».
+
+## CoralPick
+
+L'interface assistant arrive avec CoralPick 1.1.0 ; ReefKit Tools reconnaît sa présence au fichier
+`_internal\coralpick\assets\agent.json` sans lancer l'application. Côté catalogue du launcher, `reefkit-tools` doit
+ajouter `coralpick` à ses applications compatibles **après** les deux releases (CoralPick 1.1.0 et ReefKit Tools 0.2.0).
 
 ## Ce qui n'est pas fait
 

@@ -63,10 +63,16 @@ class OctotapConfig(ConnectorConfig):
     profile_dir: str | None = None  # OctoTap data folder; default: the one OctoTap uses
 
 
+class CoralpickConfig(ConnectorConfig):
+    timeout_s: float = Field(60, gt=0, le=3600)
+    command: list[str] | None = None  # explicit launch command (development); default: auto-detected CoralPick.exe
+
+
 class ConnectorsConfig(_Base):
     shrimpit: ShrimpitConfig = ShrimpitConfig()
     claminder: ClaminderConfig = ClaminderConfig()
     octotap: OctotapConfig = OctotapConfig()
+    coralpick: CoralpickConfig = CoralpickConfig()
 
 
 class Config(_Base):
