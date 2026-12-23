@@ -21,10 +21,10 @@ powershell -NoProfile -File .\scripts\check.ps1 -Fast    # sans les tests e2e
 | Famille | Fichiers | Ce qu'ils prouvent |
 | --- | --- | --- |
 | unitaires | `test_configuration`, `test_permissions_and_discovery`, `test_registry` | configuration, chemins, détection, états, permissions, panne isolée |
-| connecteurs | `test_shrimpit`, `test_claminder`, `test_octotap` | avec de **faux serveurs MCP** (`tests/fakes/`) : transfert, refus, délais, pannes, arrêt des processus, HTTP + jeton |
+| connecteurs | `test_shrimpit`, `test_claminder`, `test_coralpick`, `test_octotap` | avec de **faux serveurs MCP** (`tests/fakes/`) : transfert, refus, délais, pannes, arrêt des processus, HTTP + jeton |
 | CLI | `test_cli` | codes de sortie, JSON, absence de secrets, simulation |
 | session MCP | `test_mcp_session` | un vrai processus, une vraie session stdio avec le client officiel : outils, schémas, erreurs, cohérence avec la CLI, notifications, arrêt |
-| e2e | `tests/e2e/` | contre les **vraies** applications voisines (`../Shrimpit`, `../Claminder`, `../OctoTap`) ; sautés si absentes |
+| e2e | `tests/e2e/` | contre les **vraies** applications voisines (`../Shrimpit`, `../Claminder`, `../OctoTap`, et CoralPick via `CORALPICK_SOURCE`) ; sautés si absentes |
 
 Aucun test ne touche à vos données : `REEFKIT_TOOLS_HOME`, `REEFKIT_HOME` et `LOCALAPPDATA` sont redirigés vers un
 dossier temporaire, Claminder utilise une base et un jeton fictifs créés à la volée, OctoTap un `FakeBackend` et un
