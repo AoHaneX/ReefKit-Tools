@@ -53,7 +53,7 @@ diagnostic indique « installed but shrimpit-mcp.exe was not found ».
 
 L'interface assistant arrive avec CoralPick 1.1.0 ; ReefKit Tools reconnaît sa présence au fichier
 `_internal\coralpick\assets\agent.json` sans lancer l'application. Côté catalogue du launcher, `reefkit-tools` doit
-ajouter `coralpick` à ses applications compatibles **après** les deux releases (CoralPick 1.1.0 et ReefKit Tools 0.2.0).
+ajouter `coralpick` à ses applications compatibles **après** les deux releases (CoralPick 1.1.0 et ReefKit Tools 1.0.0).
 
 ## Ce qui n'est pas fait
 
