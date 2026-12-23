@@ -12,9 +12,11 @@ flowchart LR
     B --> S["Connecteur Shrimp'It"]
     B --> C["Connecteur Claminder"]
     B --> O["Connecteur OctoTap"]
+    B --> K["Connecteur CoralPick"]
     S -->|"MCP stdio, sous-processus"| SM["shrimpit-mcp.exe"]
     C -->|"stdio local ou HTTP + jeton"| CM["Connecteur MCP de Claminder"]
     O -->|"fichiers .octotap.json"| W[("Espace de travail")]
+    K -->|"CoralPick.exe --api, fichiers JSON"| CP["CoralPick"]
 ```
 
 La CLI et le serveur MCP ne contiennent **aucune logique métier** : ils traduisent leur entrée en un appel
@@ -48,7 +50,7 @@ src/reefkit_tools/
         logging.py       journaux sur stderr, secrets masqués
     connectors/
         base.py          Connector, ToolSpec, Status
-        shrimpit.py  claminder.py  octotap/
+        shrimpit.py  claminder.py  coralpick.py  octotap/
 ```
 
 ## États d'un connecteur
