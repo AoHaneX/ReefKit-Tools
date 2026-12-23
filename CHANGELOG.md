@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## 0.2.0 — non publié
+## 1.0.0 — 2026-12-23
 
 - Connecteur CoralPick (1.1.0 ou plus) : couleur active, favoris, historique, palettes, harmonies, extraction des
   couleurs d'une image, Delta E, contraste WCAG, exports JSON, CSS, QSS, Tailwind, texte et PNG ; commandes
