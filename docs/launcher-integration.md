@@ -6,8 +6,7 @@ désinstallation.
 
 ## Ce que fait le launcher
 
-Un nouveau type d'entrée de catalogue, `kind: "tool"`, a été ajouté au launcher (branche `feat/reefkit-tools-entry`,
-décision documentée dans `docs/ARCHITECTURE.md` du launcher). Pour un outil :
+Un nouveau type d'entrée de catalogue, `kind: "tool"`, a été ajouté au launcher (décision documentée dans `docs/ARCHITECTURE.md` du launcher). Pour un outil :
 
 - pas de bouton **Lancer** ni **Fermer**, pas de raccourci du menu Démarrer, pas de suivi d'instance ;
 - Installer, Mettre à jour et Désinstaller fonctionnent comme pour une application (ZIP portable, SHA-256 vérifié) ;
@@ -51,9 +50,9 @@ diagnostic indique « installed but shrimpit-mcp.exe was not found ».
 
 ## CoralPick
 
-L'interface assistant arrive avec CoralPick 1.1.0 ; ReefKit Tools reconnaît sa présence au fichier
-`_internal\coralpick\assets\agent.json` sans lancer l'application. Côté catalogue du launcher, `reefkit-tools` doit
-ajouter `coralpick` à ses applications compatibles **après** les deux releases (CoralPick 1.1.0 et ReefKit Tools 1.0.0).
+L'interface assistant existe depuis CoralPick 1.1.0 ; ReefKit Tools reconnaît sa présence au fichier
+`_internal\coralpick\assets\agent.json` sans lancer l'application. Le catalogue du launcher liste `coralpick` parmi les
+applications compatibles de `reefkit-tools`.
 
 ## Ce qui n'est pas fait
 

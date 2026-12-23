@@ -1,7 +1,8 @@
 # Connecter ReefKit Tools à un assistant IA
 
-Ce guide explique comment brancher ReefKit Tools à Claude Code, Claude Desktop, Codex et Google Antigravity, à la main ou en
-confiant le travail à un assistant (prompt prêt à copier plus bas).
+Ce guide explique comment brancher ReefKit Tools à Claude Code, Claude Desktop, Codex, Google Antigravity et Grok Build, à la main ou en
+confiant le travail à un assistant (prompt prêt à copier plus bas). À partir de la version 1.2.0, ReefKit Launcher peut
+aussi faire ces connexions lui-même, après votre confirmation (page **ReefKit Tools**).
 
 ## 1. Le chemin à utiliser
 
@@ -85,6 +86,15 @@ Dans Antigravity : *Manage MCP Servers › View raw config*, ou le fichier `~/.g
 sur le PC de vérification). Même entrée que pour Claude Desktop, dans `mcpServers`. Si le fichier est vide, écrivez
 l'objet complet ci-dessus. Redémarrez Antigravity.
 
+### Grok Build
+
+```powershell
+grok mcp add -s user reefkit -- "$env:LOCALAPPDATA\ReefKit\bin\reefkit-tools\reefkit-tools.exe" mcp
+grok mcp doctor reefkit
+```
+
+Forme utilisée par la connexion automatique du launcher ; non testée avec un Grok Build réel.
+
 ### Autres clients
 
 Tout client MCP qui lance un programme local : commande = le chemin ci-dessus, argument = `mcp`. Les clients web (ChatGPT,
@@ -123,12 +133,12 @@ Argument de lancement : mcp. Nom du serveur : reefkit.
 Règles à respecter strictement :
 1. Vérifie que le fichier existe et que `<chemin> --version` répond. Sinon, arrête-toi et dis-moi d'installer
    « ReefKit Tools » depuis ReefKit Launcher.
-2. Demande-moi quels assistants configurer parmi : Claude Code, Claude Desktop, Codex, Google Antigravity.
+2. Demande-moi quels assistants configurer parmi : Claude Code, Claude Desktop, Codex, Google Antigravity, Grok Build.
 3. Pour chacun, avant toute modification : copie le fichier de configuration sous le même nom + `.avant-reefkit`, lis-le,
    puis ajoute UNIQUEMENT l'entrée `reefkit` (command = chemin complet développé, args = ["mcp"]). Ne réécris jamais le
    fichier entier, conserve tous les autres serveurs et réglages, garde un JSON/TOML valide. Préfère la commande officielle
    du client quand elle existe (`claude mcp add --transport stdio --scope user reefkit -- <chemin> mcp`,
-   `codex mcp add reefkit -- <chemin> mcp`).
+   `codex mcp add reefkit -- <chemin> mcp`, `grok mcp add -s user reefkit -- <chemin> mcp`).
 4. N'affiche jamais le contenu des variables d'environnement, jetons ou mots de passe que tu croiserais dans ces fichiers
    et n'en copie aucun dans l'entrée `reefkit`.
 5. Cherche un serveur Shrimp'It individuel déjà configuré (`shrimpit`, `shrimpit-mcp`, extension Claude Desktop,
