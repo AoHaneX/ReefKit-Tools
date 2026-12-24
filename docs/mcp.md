@@ -34,7 +34,10 @@ les suppressions définitives, toute exécution de macro, toute modification de 
 
 - Descriptions courtes ; schémas sans titres superflus ; JSON compact, champs vides retirés.
 - Pagination (`limit`, `offset`) et sélection de champs (`fields`) côté Claminder.
-- Jamais de contenu binaire ni de contenu complet de fichier.
+- Pas de contenu complet de fichier. Seuls les aperçus de Manta Layers renvoient une image (contenu `image` MCP, PNG de 1,5 Mo au plus, jamais
+  en base64 dans le JSON) ; avec un client qui ignore les images, le JSON seul reste utilisable.
+- Manta Layers publie 19 outils : leur liste pèse environ 27 000 caractères (≈ 7 000 jetons), à mettre en regard du gain ;
+  `mantalayers_describe_operations` décrit les 34 opérations à la demande au lieu de les inclure dans chaque schéma.
 - Mesure à la livraison de la version 0.1.0 initiale : la liste de **tous** les outils (les 23 d'alors, rien de masqué) pèse environ 10 800 caractères, soit ≈ 2 700 jetons ;
   avec Shrimp'It et OctoTap seuls, environ 6 800 caractères.
 

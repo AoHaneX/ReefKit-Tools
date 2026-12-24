@@ -18,6 +18,7 @@ from mcp.client.stdio import stdio_client
 
 from reefkit_tools.core.configuration import tools_home
 from reefkit_tools.core.errors import ToolsError
+from reefkit_tools.core.results import WithImages
 
 LOG = logging.getLogger(__name__)
 CONNECT_TIMEOUT_S = 60
@@ -110,8 +111,11 @@ class McpHost:
         info = client.server_info
         return info.version if info else None
 
-    async def call(self, tool: str, arguments: dict[str, Any], timeout: float) -> Any:
-        """Call ``tool`` and return its structured result; a tool-level failure raises ``tool_error``."""
+    async def call(self, tool: str, arguments: dict[str, Any], timeout: float, images: bool = False) -> Any:
+        """Call ``tool`` and return its structured result; a tool-level failure raises ``tool_error``.
+
+        With ``images=True`` the image content of the answer is kept (``WithImages``); other callers never see it.
+        """
         client = await self._connect()
         try:
             async with asyncio.timeout(timeout):
@@ -127,7 +131,9 @@ class McpHost:
         except Exception as error:
             await self._drop()
             raise ToolsError("connection_error", f"{self.label}: {_leaf(error)}") from error
-        return unwrap(self.label, result)
+        data = unwrap(self.label, result)
+        found = [(c.mime_type, c.data) for c in result.content if getattr(c, "type", "") == "image"]
+        return WithImages(data, found) if images and found else data
 
     async def aclose(self) -> None:
         async with self._lock:

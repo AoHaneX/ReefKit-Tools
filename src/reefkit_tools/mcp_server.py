@@ -13,6 +13,7 @@ from mcp.server.stdio import stdio_server
 import reefkit_tools
 from reefkit_tools.core.errors import ToolsError
 from reefkit_tools.core.registry import Hub
+from reefkit_tools.core.results import WithImages
 
 LOG = logging.getLogger(__name__)
 
@@ -53,8 +54,12 @@ def build_server(hub: Hub) -> Server:
             return types.CallToolResult(
                 content=[types.TextContent(type="text", text=compact({"error": error.to_dict()}))], is_error=True
             )
+        images: list[Any] = []
+        if isinstance(result, WithImages):
+            images = [types.ImageContent(type="image", data=data, mime_type=mime) for mime, data in result.images]
+            result = result.data
         return types.CallToolResult(
-            content=[types.TextContent(type="text", text=compact(result))],
+            content=[types.TextContent(type="text", text=compact(result)), *images],
             structured_content=result if isinstance(result, dict) else {"result": result},
         )
 
