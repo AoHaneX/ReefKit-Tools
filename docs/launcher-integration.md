@@ -54,6 +54,14 @@ L'interface assistant existe depuis CoralPick 1.1.0 ; ReefKit Tools reconnaît s
 `_internal\coralpick\assets\agent.json` sans lancer l'application. Le catalogue du launcher liste `coralpick` parmi les
 applications compatibles de `reefkit-tools`.
 
+## Manta Layers
+
+Le serveur MCP de Manta Layers est livré **dans le dossier de l'application** (`mcp\mantalayers-mcp.exe`) à partir de la
+version 1.3.0 : un exécutable console autonome (sans Python), à côté de `MantaLayers.exe`. ReefKit Tools le cherche dans
+`<dossier de MantaLayers.exe>\mcp` puis à côté de `MantaLayers.exe` (identifiant du launcher `manta-layers`). Le launcher
+n'a rien à changer : il installe le ZIP ou l'installateur tel quel. Une session MCP ouverte avant la mise à jour de
+Manta Layers garde l'ancien serveur : relancer l'assistant (ou `reefkit-tools connectors refresh`) pour prendre le nouveau.
+
 ## Ce qui n'est pas fait
 
 | Sujet | État |

@@ -46,6 +46,13 @@ class ShrimpitConfig(ConnectorConfig):
     command: list[str] | None = None  # explicit launch command (development); default: auto-detected exe
 
 
+class MantalayersConfig(ConnectorConfig):
+    read_only: bool = True  # writing needs an explicit opt-in
+    timeout_s: float = Field(120, gt=0, le=3600)
+    allowed_dirs: list[str] = []  # read and, unless read_only, write
+    command: list[str] | None = None  # explicit launch command (development); default: auto-detected exe
+
+
 class ClaminderConfig(ConnectorConfig):
     read_only: bool = True  # writing needs an explicit opt-in
     timeout_s: float = Field(30, gt=0, le=3600)
@@ -73,6 +80,7 @@ class ConnectorsConfig(_Base):
     claminder: ClaminderConfig = ClaminderConfig()
     octotap: OctotapConfig = OctotapConfig()
     coralpick: CoralpickConfig = CoralpickConfig()
+    mantalayers: MantalayersConfig = MantalayersConfig()
 
 
 class Config(_Base):
@@ -144,22 +152,34 @@ def revoke(config: Config, connector: str) -> Config:
     return _validated(data)
 
 
-def add_allowed_dir(config: Config, folder: str) -> Config:
+_FOLDER_CONNECTORS = ("shrimpit", "mantalayers")  # connectors whose access is a list of allowed folders
+
+
+def _folders(config: Config, connector: str) -> list[str]:
+    if connector not in _FOLDER_CONNECTORS:
+        raise ToolsError(
+            "invalid_input", f"{connector!r} has no allowed folders (choose {', '.join(_FOLDER_CONNECTORS)})."
+        )
+    return getattr(config.connectors, connector).allowed_dirs
+
+
+def add_allowed_dir(config: Config, folder: str, connector: str = "shrimpit") -> Config:
+    dirs = _folders(config, connector)
     path = Path(folder).expanduser().resolve()
     if not path.is_dir():
         raise ToolsError("invalid_input", f"Not an existing folder: {folder}")
     if path == Path(path.anchor):
         raise ToolsError("invalid_input", "A drive root cannot be allowed; choose a folder.")
-    dirs = [d for d in config.connectors.shrimpit.allowed_dirs if d != str(path)]
-    return set_value(config, "shrimpit.allowed_dirs", json.dumps([*dirs, str(path)]))
+    dirs = [d for d in dirs if d != str(path)]
+    return set_value(config, f"{connector}.allowed_dirs", json.dumps([*dirs, str(path)]))
 
 
-def remove_allowed_dir(config: Config, folder: str) -> Config:
+def remove_allowed_dir(config: Config, folder: str, connector: str = "shrimpit") -> Config:
     path = str(Path(folder).expanduser().resolve())
-    dirs = config.connectors.shrimpit.allowed_dirs
+    dirs = _folders(config, connector)
     if path not in dirs:
         raise ToolsError("invalid_input", f"Not in the allowed folders: {folder}")
-    return set_value(config, "shrimpit.allowed_dirs", json.dumps([d for d in dirs if d != path]))
+    return set_value(config, f"{connector}.allowed_dirs", json.dumps([d for d in dirs if d != path]))
 
 
 def _validated(data: dict[str, Any]) -> Config:

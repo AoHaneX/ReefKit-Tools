@@ -47,6 +47,38 @@ enregistrées, renvoie `needs_confirmation` sans rien faire tant que `confirm` n
 être dans un dossier autorisé (`config add-dir`, les mêmes que pour Shrimp'It). Extraction : pixels transparents ignorés,
 couleurs proches (ΔE 2000 < 8) réunies, proportion = part réelle de l'image (la somme peut être inférieure à 100 %).
 
+## Manta Layers
+
+**Pilote** `mantalayers-mcp` (serveur MCP stdio de Manta Layers, qui utilise le modèle et le moteur de rendu de l'éditeur
+sans fenêtre) avec `--allow-dir` = vos dossiers autorisés, et `--read-only` tant que le connecteur est en lecture seule.
+ReefKit Tools ne lit ni n'écrit lui-même de fichier `.manta`. Versions prises en charge : `>=1.3,<2`.
+
+**Outils** : 19, tous préfixés `mantalayers_` (inspection, plan et application d'un lot d'opérations, aperçus, exports,
+variantes). La liste est un **catalogue généré** (`connectors/mantalayers_catalog.py`, produit par
+`scripts/sync_mantalayers.py` depuis le serveur) : elle est connue sans démarrer Manta Layers, et un test `e2e` échoue si
+elle diffère du vrai serveur. Les paramètres sont contrôlés ici (champs connus et obligatoires) puis par le serveur
+(types, bornes, propriétés inconnues refusées).
+
+**Réglages** (`mantalayers.*`) : `enabled`, `read_only` (**vrai par défaut**), `allowed_dirs` (lecture, et écriture si
+`read_only` est faux), `timeout_s` (120), `command` (développement). Dossiers : `reefkit-tools config add-dir <dossier>
+--connector mantalayers`. Écriture : `reefkit-tools connectors read-only mantalayers off`.
+
+**Détection** : `mantalayers.command` ; sinon `mcp\mantalayers-mcp.exe` à côté de `MantaLayers.exe` (état du launcher, puis
+registre Inno Setup). Sans ce fichier (Manta Layers antérieur à 1.3.0) : « non installé ». Le diagnostic profond
+(`doctor --deep`) vérifie aussi la version du serveur en marche et la version du contrat d'outils.
+
+**Aperçus** : `mantalayers_render_preview`, `_render_layer` et `_render_region` renvoient une image **PNG** (contenu
+`image` MCP, 2048 px au plus, 1,5 Mo au plus) en plus du JSON ; les autres connecteurs ne sont pas concernés. La CLI n'affiche
+pas l'image : elle indique `images_omitted`, et `mantalayers preview -o fichier.png` écrit le PNG dans un dossier autorisé.
+
+**Chemins vérifiés ici** : les arguments `source`, `template`, `path`, `paths` (lecture) et `output`, `output_dir` (écriture),
+à toute profondeur (donc aussi dans les opérations), sont rendus absolus, résolus (liens et jonctions) et refusés hors
+des dossiers autorisés *avant* d'appeler le serveur. Un test vérifie que chaque champ de chemin du catalogue est couvert.
+`--dry-run` force `confirm=false` : le serveur décrit sans écrire.
+
+**Ce que fait la CLI** : `mantalayers info | inspect | validate | layout | animation | layers | plan | apply | create |
+preview | export`, plus `call <outil> --args '{…}'` pour tout le reste (voir [cli.md](cli.md)).
+
 ## Claminder
 
 **Pilote** le connecteur MCP officiel, sans client Python ni accès aux bases :
@@ -128,6 +160,7 @@ fichiers à importer. Aucune macro n'est jamais exécutée par ReefKit Tools.
 | Connecteur | Vérifié | Pas vérifié | Maturité |
 | --- | --- | --- | --- |
 | Shrimp'It | 4 opérations sur le **vrai** serveur, dossiers, originaux intacts, panne et délai de sous-processus ; détection et conversion avec le `mcp\shrimpit-mcp.exe` d'une archive Shrimp'It extraite comme le fait le launcher | installation par le launcher d'une release publiée de Shrimp'It qui contient ce fichier | **élevée** ; détection sans réglage à partir de Shrimp'It 1.4.0 |
+| Manta Layers | création, inspection, plan, aperçu (image MCP), application dans une **nouvelle** version et export PNG sur le **vrai** serveur, dossier avec espaces et accents, refus hors dossier, serveur lancé en lecture seule ; contrat identique au serveur ; pannes, délai, sortie parasite et contrat différent avec un faux serveur | `mantalayers-mcp.exe` compilé et installé par le launcher (avec Python absent) ; client MCP réel d'un assistant recevant l'image | **élevée** côté logique, **à confirmer** côté installation |
 | Claminder | lecture, proposition, application sur le **vrai** connecteur avec compte fictif (stdio), puis HTTP + jeton Bearer sur le **vrai** serveur en local | OAuth ; l'exe `Claminder.exe --mcp-stdio` ; serveur distant réel ; application non publiée | **moyenne** (bêta) |
 | CoralPick | scénarios complets par MCP et CLI contre le **vrai** CoralPick et les deux exécutables construits, fenêtre ouverte et fermée | session avec un assistant réel ; fenêtre affichée à l'écran ; installeur | **élevée** ; demande CoralPick 1.1.0 ou plus |
 | OctoTap | validation = règles d'OctoTap ; importeur officiel accepte les fichiers (FakeBackend) ; lecture d'un vrai profil créé par OctoTap, sans le modifier | import dans l'application graphique ; écriture dans le profil ; planification | **partielle par conception** : fichiers à importer, profil en lecture seule |

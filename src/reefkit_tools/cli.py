@@ -18,6 +18,7 @@ from reefkit_tools.core import discovery
 from reefkit_tools.core.errors import ToolsError
 from reefkit_tools.core.logging import setup_logging
 from reefkit_tools.core.registry import Hub
+from reefkit_tools.core.results import without_images
 
 EPILOG = """codes de sortie : 0 succès · 1 échec de l'outil · 2 usage · 3 permission refusée · 4 connecteur indisponible
 · 5 connexion ou délai · 6 entrée invalide · 7 configuration"""
@@ -98,8 +99,13 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument("key")
     q.add_argument("value")
     leaf_local(p, "unset", "remet un réglage à sa valeur par défaut", _config_unset, common).add_argument("key")
-    leaf_local(p, "add-dir", "autorise un dossier pour Shrimp'It", _config_add_dir, common).add_argument("folder")
-    leaf_local(p, "remove-dir", "retire un dossier autorisé", _config_remove_dir, common).add_argument("folder")
+    for name, help_, func in (
+        ("add-dir", "autorise un dossier (Shrimp'It par défaut)", _config_add_dir),
+        ("remove-dir", "retire un dossier autorisé", _config_remove_dir),
+    ):
+        q = leaf_local(p, name, help_, func, common)
+        q.add_argument("folder")
+        q.add_argument("--connector", default="shrimpit", choices=["shrimpit", "mantalayers"])
     leaf_local(p, "revoke", "désactive un connecteur et efface ses accès", _config_revoke, common).add_argument(
         "connector"
     )
@@ -113,6 +119,7 @@ def build_parser() -> argparse.ArgumentParser:
     _claminder(top, leaf)
     _octotap(top, leaf)
     _coralpick(top, leaf)
+    _mantalayers(top, leaf)
     return parser
 
 
@@ -376,6 +383,112 @@ def _coralpick(top: Any, leaf: Callable) -> None:
     allow(q)
 
 
+def _mantalayers(top: Any, leaf: Callable) -> None:
+    group = top.add_parser("mantalayers", help="projets .manta : inspecter, modifier par lot, aperçu, export")
+    sub = group.add_subparsers(dest="sub", metavar="action", required=True)
+    cid = "mantalayers"
+
+    def project(p: argparse.ArgumentParser, ops: str = "none") -> None:
+        p.add_argument("project", help="fichier .manta")
+        if ops != "none":
+            p.add_argument("--ops", required=ops == "required", help="JSON : liste d'opérations ('-' = stdin)")
+        p.add_argument(
+            "--allow-dir", action="append", default=[], help="dossier autorisé pour cette commande seulement"
+        )
+
+    def source(ns: argparse.Namespace) -> dict[str, Any]:
+        arguments: dict[str, Any] = {"source": str(Path(ns.project).resolve())}
+        if getattr(ns, "ops", None):
+            data = _json_arg(ns.ops)
+            arguments["operations"] = data["operations"] if isinstance(data, dict) else data
+        return arguments
+
+    leaf(sub, "info", "version, dossiers, limites et opérations", lambda ns: ("mantalayers_info", {}, cid))
+    for name, help_, tool in (
+        ("inspect", "résumé du projet (canevas, calques, ressources)", "mantalayers_inspect_project"),
+        ("validate", "contrôle d'intégrité et avertissements", "mantalayers_validate_project"),
+        ("layout", "limites visuelles, débordements, chevauchements", "mantalayers_analyze_layout"),
+        ("animation", "calques animés et durées", "mantalayers_inspect_animation"),
+    ):
+        project(
+            leaf(sub, name, help_, lambda ns, t=tool: (t, source(ns), cid)), "optional" if name == "layout" else "none"
+        )
+
+    def layers(ns: argparse.Namespace):
+        arguments = {**source(ns), "offset": ns.offset, "limit": ns.limit}
+        _put(arguments, ns, "kind", "name_contains")
+        return "mantalayers_list_layers", arguments, cid
+
+    q = leaf(sub, "layers", "liste paginée des calques", layers)
+    project(q)
+    q.add_argument("--offset", type=int, default=0)
+    q.add_argument("--limit", type=int, default=50)
+    q.add_argument("--kind", choices=["image", "text", "shape"])
+    q.add_argument("--name-contains", dest="name_contains")
+
+    project(
+        leaf(
+            sub,
+            "plan",
+            "vérifie un lot d'opérations sans rien écrire",
+            lambda ns: ("mantalayers_plan_changes", source(ns), cid),
+        ),
+        "required",
+    )
+
+    def apply(ns: argparse.Namespace):
+        arguments = {**source(ns), "expected_source_sha256": ns.sha256, "confirm": ns.yes}
+        _put(arguments, ns, "output", "plan_sha256")
+        return "mantalayers_apply_changes", arguments, cid
+
+    q = leaf(sub, "apply", "écrit le lot dans une NOUVELLE version (aperçu sans --yes)", apply)
+    project(q, "required")
+    q.add_argument("--sha256", required=True, help="empreinte du projet source (donnée par `plan`)")
+    q.add_argument("--plan-sha256", dest="plan_sha256", help="empreinte du plan présenté")
+    q.add_argument("--output", help="fichier .manta à créer (sinon <nom>-vN.manta à côté)")
+    q.add_argument("--yes", action="store_true", help="écrit réellement le fichier")
+
+    def create(ns: argparse.Namespace):
+        arguments: dict[str, Any] = {"output": str(Path(ns.output).resolve()), "confirm": ns.yes}
+        _put(arguments, ns, "width", "height", "background")
+        if ns.ops:
+            data = _json_arg(ns.ops)
+            arguments["operations"] = data["operations"] if isinstance(data, dict) else data
+        return "mantalayers_create_project", arguments, cid
+
+    q = leaf(sub, "create", "crée un nouveau projet (aperçu sans --yes)", create)
+    q.add_argument("output", help="fichier .manta à créer")
+    q.add_argument("--width", type=int)
+    q.add_argument("--height", type=int)
+    q.add_argument("--background", help="#RRGGBB, transparent, white ou black")
+    q.add_argument("--ops", help="JSON : opérations initiales ('-' = stdin)")
+    q.add_argument("--yes", action="store_true", help="écrit réellement le fichier")
+    q.add_argument("--allow-dir", action="append", default=[], help="dossier autorisé pour cette commande seulement")
+
+    def preview(ns: argparse.Namespace):
+        arguments = {**source(ns), "max_side": ns.max_side}
+        if ns.output:
+            arguments.update(output=str(Path(ns.output).resolve()), confirm=True)
+            return "mantalayers_save_preview", arguments, cid
+        return "mantalayers_render_preview", arguments, cid
+
+    q = leaf(sub, "preview", "aperçu (PNG écrit avec --output, sinon seulement décrit)", preview)
+    project(q, "optional")
+    q.add_argument("--max-side", dest="max_side", type=int, default=1024)
+    q.add_argument("--output", "-o", help="PNG à écrire (nouveau fichier)")
+
+    def export(ns: argparse.Namespace):
+        arguments = {**source(ns), "output": str(Path(ns.output).resolve()), "confirm": ns.yes}
+        _put(arguments, ns, "format")
+        return "mantalayers_export_project", arguments, cid
+
+    q = leaf(sub, "export", "exporte en PNG, JPEG, WebP, GIF ou APNG (aperçu sans --yes)", export)
+    project(q, "optional")
+    q.add_argument("output", help="fichier image à créer")
+    q.add_argument("--format", choices=["png", "jpeg", "webp", "gif", "apng"])
+    q.add_argument("--yes", action="store_true", help="écrit réellement le fichier")
+
+
 # ---------------------------------------------------------------------------------------------- local commands
 
 
@@ -402,11 +515,11 @@ def _config_unset(ns: argparse.Namespace) -> Any:
 
 
 def _config_add_dir(ns: argparse.Namespace) -> Any:
-    return _save(ns, lambda c: cfg.add_allowed_dir(c, ns.folder))
+    return _save(ns, lambda c: cfg.add_allowed_dir(c, ns.folder, ns.connector))
 
 
 def _config_remove_dir(ns: argparse.Namespace) -> Any:
-    return _save(ns, lambda c: cfg.remove_allowed_dir(c, ns.folder))
+    return _save(ns, lambda c: cfg.remove_allowed_dir(c, ns.folder, ns.connector))
 
 
 def _config_revoke(ns: argparse.Namespace) -> Any:
@@ -482,7 +595,7 @@ async def _run_tool(ns: argparse.Namespace, tool: str, arguments: dict[str, Any]
         context = CallContext(
             dry_run=getattr(ns, "dry_run", False), extra_dirs=tuple(_abs(getattr(ns, "allow_dir", [])))
         )
-        return await hub.call_tool(tool, arguments, context)
+        return without_images(await hub.call_tool(tool, arguments, context))
     finally:
         await hub.aclose()
 
