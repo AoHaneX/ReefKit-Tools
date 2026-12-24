@@ -37,7 +37,7 @@ markers = ["e2e: runs against the real sibling applications (skipped when they a
 [tool.ruff]
 line-length = 120
 target-version = "py312"
-extend-exclude = ["src/reefkit_tools/connectors/octotap/vendor"]
+extend-exclude = ["src/reefkit_tools/connectors/octotap/vendor", "src/reefkit_tools/connectors/mantalayers_catalog.py"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM", "ASYNC"]

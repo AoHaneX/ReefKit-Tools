@@ -36,6 +36,26 @@ fichier arbitraire. Un assistant ne peut donc pas élargir ses propres droits.
 - **Réseau** : Claminder distant exige `https` (http n'est accepté que pour `localhost`) et un jeton envoyé en
   `Authorization: Bearer`. Shrimp'It et OctoTap n'utilisent pas le réseau.
 
+## Manta Layers : dossiers, lecture seule, nouvelles versions
+
+- **Lecture seule par défaut** : `mantalayers.read_only` est vrai à l'installation ; les 6 outils d'écriture ne sont alors
+  ni listés ni acceptés, et le serveur est lancé avec `--read-only` (deuxième barrière, dans Manta Layers).
+- **Deux contrôles de chemins** : ReefKit Tools résout chaque chemin (liens et jonctions suivis) et le refuse hors des
+  dossiers autorisés ; le serveur Manta Layers refait la vérification de son côté et refuse aussi les racines de lecteur, les
+  noms réservés Windows et les extensions inattendues.
+- **Jamais d'écrasement** : aucun outil ne remplace un fichier existant ; un lot est écrit dans une nouvelle version
+  (`-v2`, `-v3`…) après relecture du fichier produit. Le projet source est vérifié par empreinte entre le plan et
+  l'application ; s'il a changé, l'application est refusée.
+- **`confirm=true` n'est pas un accord humain** : c'est un garde-fou contre l'écriture par réflexe. La vraie protection
+  est la lecture seule et les dossiers autorisés, que seul l'utilisateur règle (jamais un outil MCP).
+- **Ni réseau, ni commande, ni code** : aucun outil n'ouvre de connexion, n'exécute une commande ou un script, ne
+  télécharge une police ou un modèle.
+- **Archives piégées** : taille, nombre d'entrées, doublons, noms dangereux (`..`, chemin absolu), archive chiffrée et taille
+  décompressée des ressources sont contrôlés avant la lecture.
+- **Limites** : 200 opérations, 500 calques ajoutés, 60 images par lot, canevas de 120 millions de pixels, 10 variantes.
+- **Projet ouvert dans l'éditeur** : le serveur ne touche ni aux projets ouverts ni aux données de récupération de
+  l'application ; il ne lit que ce qu'on lui désigne.
+
 ## Claminder : le jeton et la confirmation
 
 - Le jeton (préfixe `clm_`) est lu dans la variable d'environnement dont le **nom** est `claminder.token_env`
@@ -74,7 +94,9 @@ copie dans le dossier de ReefKit Tools, que vous importez vous-même.
 - Un assistant autorisé sur un dossier peut y lire et y créer des images ; ce n'est pas un bac à sable contre un
   assistant malveillant dans les dossiers qu'on lui confie.
 - Entre le contrôle d'un chemin et son utilisation par Shrimp'It, une course avec un lien créé au même instant reste
-  théoriquement possible (limite documentée de Shrimp'It).
+  théoriquement possible (limite documentée de Shrimp'It ; même limite pour Manta Layers).
+- Un assistant autorisé à écrire peut remplir le dossier de nouveaux projets et images : les limites de taille et de nombre
+  s'appliquent à chaque appel, pas à l'ensemble du dossier.
 - Une application ReefKit est repérée par l'état du launcher, le registre Windows, puis les dossiers absolus de `PATH` (jamais le
   dossier courant), et lancée avec `--version` pour lire sa version : ce n'est pas un bac à sable contre un programme
   malveillant déjà installé sur votre PC.
