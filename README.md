@@ -42,7 +42,7 @@ Une application absente ou en panne n'empêche pas les autres de fonctionner : s
 
 ```powershell
 reefkit-tools doctor                           # que voit ReefKit Tools sur ce PC ?
-reefkit-tools config add-dir "C:\Users\moi\Images"   # autoriser un dossier pour Shrimp'It
+reefkit-tools config add-dir "C:\Users\moi\Images"   # autoriser un dossier, pour toutes les applications
 reefkit-tools shrimpit compress photo.png --quality 80
 reefkit-tools coralpick extract illustration.png --save-as "Illustration marine"
 reefkit-tools coralpick export css --name "Illustration marine" -o theme.css

@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## 1.2.0 — 2026-12-24
+
+- Les dossiers autorisés valent pour toutes les applications (Shrimp'It, CoralPick, Manta Layers) : un seul
+  `config add-dir`. Les dossiers ajoutés pour Manta Layers seulement rejoignent la liste commune.
+- `config add-dir` / `remove-dir` : l'option `--connector` est acceptée mais sans effet.
+
 ## 1.1.0 — 2026-12-24
 
 - Connecteur Manta Layers (`mantalayers_*`, 19 outils) : inspection, plan et application de lots d'opérations dans une
