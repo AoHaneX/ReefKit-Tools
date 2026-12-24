@@ -33,7 +33,7 @@ reefkit-tools connectors read-only <id> on|off
 reefkit-tools config show | path
 reefkit-tools config set <connecteur.clé> <valeur>     # ex. claminder.url https://…/mcp
 reefkit-tools config unset <connecteur.clé>
-reefkit-tools config add-dir <dossier>                 # autorise un dossier (images et exports)
+reefkit-tools config add-dir <dossier>                 # autorise un dossier à toutes les applications
 reefkit-tools config remove-dir <dossier>
 reefkit-tools config revoke <connecteur>               # désactive et efface ses accès
 reefkit-tools config reset
@@ -80,7 +80,7 @@ palette par-dessus des couleurs non enregistrées. `--allow-dir <dossier>` autor
 ## Manta Layers
 
 ```powershell
-reefkit-tools config add-dir C:\Projets --connector mantalayers        # dossiers autorisés (lecture)
+reefkit-tools config add-dir C:\Projets                               # dossier autorisé, pour toutes les applications
 reefkit-tools connectors read-only mantalayers off                     # nécessaire pour écrire
 reefkit-tools mantalayers inspect projet.manta
 reefkit-tools mantalayers layers projet.manta [--kind text] [--name-contains logo] [--limit 50] [--offset 0]

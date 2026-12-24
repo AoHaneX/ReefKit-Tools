@@ -4,6 +4,8 @@ import pytest
 
 from reefkit_tools.core import configuration as cfg
 from reefkit_tools.core.errors import ToolsError
+from reefkit_tools.core.registry import Hub
+from tests.conftest import make_config
 
 
 def test_defaults_without_a_file():
@@ -76,3 +78,13 @@ def test_revoke_switches_the_connector_off_and_forgets_its_access(tmp_path):
     config = cfg.set_value(config, "shrimpit.command", '["x"]')
     revoked = cfg.revoke(config, "shrimpit").connectors.shrimpit
     assert revoked.enabled is False and revoked.allowed_dirs == [] and revoked.command is None
+
+
+def test_every_application_shares_one_folder_list(tmp_path):
+    """Folders an older version kept for Manta Layers join the common list, which every connector receives."""
+    one, two = str(tmp_path / "one"), str(tmp_path / "two")
+    config = make_config(shrimpit={"allowed_dirs": [one]}, mantalayers={"allowed_dirs": [one, two]})
+    assert config.connectors.shrimpit.allowed_dirs == [one, two] and config.connectors.mantalayers.allowed_dirs == []
+    hub = Hub(config)
+    assert [c.shared_dirs for c in hub.connectors.values()] == [[one, two]] * len(hub.connectors)
+    assert hub.connectors["mantalayers"]._dirs() == [one, two]

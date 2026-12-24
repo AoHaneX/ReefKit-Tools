@@ -100,12 +100,13 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument("value")
     leaf_local(p, "unset", "remet un réglage à sa valeur par défaut", _config_unset, common).add_argument("key")
     for name, help_, func in (
-        ("add-dir", "autorise un dossier (Shrimp'It par défaut)", _config_add_dir),
+        ("add-dir", "autorise un dossier pour toutes les applications", _config_add_dir),
         ("remove-dir", "retire un dossier autorisé", _config_remove_dir),
     ):
         q = leaf_local(p, name, help_, func, common)
         q.add_argument("folder")
-        q.add_argument("--connector", default="shrimpit", choices=["shrimpit", "mantalayers"])
+        # Kept so that existing commands still run: the folders are the same for every application.
+        q.add_argument("--connector", choices=["shrimpit", "mantalayers"], help="sans effet")
     leaf_local(p, "revoke", "désactive un connecteur et efface ses accès", _config_revoke, common).add_argument(
         "connector"
     )
@@ -515,11 +516,11 @@ def _config_unset(ns: argparse.Namespace) -> Any:
 
 
 def _config_add_dir(ns: argparse.Namespace) -> Any:
-    return _save(ns, lambda c: cfg.add_allowed_dir(c, ns.folder, ns.connector))
+    return _save(ns, lambda c: cfg.add_allowed_dir(c, ns.folder))
 
 
 def _config_remove_dir(ns: argparse.Namespace) -> Any:
-    return _save(ns, lambda c: cfg.remove_allowed_dir(c, ns.folder, ns.connector))
+    return _save(ns, lambda c: cfg.remove_allowed_dir(c, ns.folder))
 
 
 def _config_revoke(ns: argparse.Namespace) -> Any:
