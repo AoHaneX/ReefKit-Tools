@@ -6,7 +6,7 @@ ReefKit Tools est un petit programme local qui permet à un assistant IA (ou à 
 les applications de la suite ReefKit. On le connecte **une seule fois** à l'assistant ; chaque application compatible
 installée sur le PC s'ajoute ensuite à ses outils, dans la limite des permissions que vous avez accordées.
 
-> **État : version 1.0.0.** Ce qui est annoncé ici a été testé ; ce qui ne l'est pas est
+> **État : version 1.1.0.** Ce qui est annoncé ici a été testé ; ce qui ne l'est pas est
 > signalé dans [docs/connectors.md](docs/connectors.md#maturité) et [docs/mcp.md](docs/mcp.md#connecter-un-client).
 
 ```mermaid
@@ -16,6 +16,7 @@ flowchart LR
     T --> S["Shrimp'It"]
     T --> O["OctoTap"]
     T --> P["CoralPick"]
+    T --> M["Manta Layers"]
 ```
 
 ## Ce que ça fait
@@ -25,6 +26,7 @@ flowchart LR
 | **Shrimp'It** | compresser, convertir, agrandir des images | pilote le serveur `shrimpit-mcp` de Shrimp'It, dans les dossiers que vous autorisez |
 | **OctoTap** | concevoir et valider des macros, lire celles de votre profil (si vous l'autorisez) | écrit des fichiers `.octotap.json` que vous importez vous-même dans OctoTap ; rien n'est exécuté |
 | **CoralPick** (1.1.0 ou plus) | extraire les couleurs d'une image, gérer les palettes, harmonies, contraste, exports (CSS, QSS, Tailwind, JSON, texte, PNG) | demande à CoralPick lui-même ; la fenêtre ouverte se met à jour, rien n'est remplacé sans votre accord |
+| **Manta Layers** (1.3.0 ou plus) | inspecter, modifier par lot, prévisualiser et exporter des projets `.manta` | pilote `mantalayers-mcp` de Manta Layers ; lecture seule par défaut, jamais d'écrasement : chaque lot produit un nouveau fichier |
 
 Une application absente ou en panne n'empêche pas les autres de fonctionner : ses outils ne sont simplement pas proposés.
 

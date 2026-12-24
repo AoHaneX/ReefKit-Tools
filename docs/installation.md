@@ -14,7 +14,7 @@ votre assistant, avec un chemin permanent qui survit aux mises à jour ([docs/la
 extraire `reefkit-tools.exe` dans un dossier stable.
 
 ```powershell
-(Get-FileHash .\ReefKitTools-v1.0.0-win64.zip -Algorithm SHA256).Hash.ToLower()
+(Get-FileHash .\ReefKitTools-v1.1.0-win64.zip -Algorithm SHA256).Hash.ToLower()
 Get-Content .\SHA256SUMS.txt
 ```
 

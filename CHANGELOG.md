@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## 1.1.0 — 2026-12-24
+
+- Connecteur Manta Layers (`mantalayers_*`, 19 outils) : inspection, plan et application de lots d'opérations dans une
+  nouvelle version, aperçus (image MCP), exports, variantes ; lecture seule par défaut ; commande `mantalayers`.
+- Les résultats peuvent contenir des images (`WithImages`) ; les autres connecteurs ne changent pas.
+- `config add-dir` / `remove-dir` acceptent `--connector mantalayers`.
+
 ## 1.0.0 — 2026-12-23
 
 - Connecteur CoralPick (1.1.0 ou plus) : couleur active, favoris, historique, palettes, harmonies, extraction des
