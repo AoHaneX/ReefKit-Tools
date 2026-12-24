@@ -59,9 +59,9 @@ variantes). La liste est un **catalogue généré** (`connectors/mantalayers_cat
 elle diffère du vrai serveur. Les paramètres sont contrôlés ici (champs connus et obligatoires) puis par le serveur
 (types, bornes, propriétés inconnues refusées).
 
-**Réglages** (`mantalayers.*`) : `enabled`, `read_only` (**vrai par défaut**), `allowed_dirs` (lecture, et écriture si
-`read_only` est faux), `timeout_s` (120), `command` (développement). Dossiers : `reefkit-tools config add-dir <dossier>
---connector mantalayers`. Écriture : `reefkit-tools connectors read-only mantalayers off`.
+**Réglages** (`mantalayers.*`) : `enabled`, `read_only` (**vrai par défaut**),
+`timeout_s` (120), `command` (développement). Dossiers : ceux de `reefkit-tools config add-dir <dossier>`, communs à toutes
+les applications. Écriture : `reefkit-tools connectors read-only mantalayers off`.
 
 **Détection** : `mantalayers.command` ; sinon `mcp\mantalayers-mcp.exe` à côté de `MantaLayers.exe` (état du launcher, puis
 registre Inno Setup). Sans ce fichier (Manta Layers antérieur à 1.3.0) : « non installé ». Le diagnostic profond

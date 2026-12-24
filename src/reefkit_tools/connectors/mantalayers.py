@@ -97,10 +97,10 @@ class MantalayersConnector(Connector):
                 else f"{MCP_EXE} not found (Manta Layers MCP server)."
             )
             return Status("not_installed", detail=detail + " Set mantalayers.command to use another location.")
-        if not self.config.allowed_dirs:
+        if not self.shared_dirs:
             return Status(
                 "not_configured",
-                detail="No allowed folder. Run `reefkit-tools config add-dir <folder> --connector mantalayers`.",
+                detail="No allowed folder. Run `reefkit-tools config add-dir <folder>`.",
             )
         key = tuple(command)
         if self._version is None or self._version[0] != key:
@@ -126,7 +126,7 @@ class MantalayersConnector(Connector):
         return Status("available", version)
 
     def _dirs(self, extra: tuple[str, ...] = ()) -> list[str]:
-        return [*self.config.allowed_dirs, *extra]
+        return [*self.shared_dirs, *extra]
 
     def _host(self, command: list[str], dirs: list[str]) -> McpHost:
         flags = [item for d in dirs for item in ("--allow-dir", d)]
