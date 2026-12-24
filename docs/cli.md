@@ -77,6 +77,27 @@ Formats : `json`, `css` (variables), `qss` (PySide6 / Qt), `tailwind` (thème v4
 `-o` obligatoire). `--confirm` n'est nécessaire que pour remplacer une palette ou un fichier existant, ou pour charger une
 palette par-dessus des couleurs non enregistrées. `--allow-dir <dossier>` autorise un dossier pour une seule commande.
 
+## Manta Layers
+
+```powershell
+reefkit-tools config add-dir C:\Projets --connector mantalayers        # dossiers autorisés (lecture)
+reefkit-tools connectors read-only mantalayers off                     # nécessaire pour écrire
+reefkit-tools mantalayers inspect projet.manta
+reefkit-tools mantalayers layers projet.manta [--kind text] [--name-contains logo] [--limit 50] [--offset 0]
+reefkit-tools mantalayers validate projet.manta
+reefkit-tools mantalayers layout projet.manta [--ops lot.json]          # débordements, chevauchements
+reefkit-tools mantalayers plan projet.manta --ops lot.json              # ne crée rien
+reefkit-tools mantalayers preview projet.manta [--ops lot.json] [-o apercu.png]
+reefkit-tools mantalayers apply projet.manta --ops lot.json --sha256 <empreinte du plan> [--plan-sha256 …] [--output v2.manta] [--yes]
+reefkit-tools mantalayers create nouveau.manta --width 1600 --height 900 --background "#102030" [--ops lot.json] [--yes]
+reefkit-tools mantalayers export projet.manta image.png [--format png|jpeg|webp|gif|apng] [--yes]
+```
+
+Sans `--yes`, `apply`, `create` et `export` décrivent ce qu'ils écriraient. Un projet existant n'est jamais modifié : `apply`
+écrit un nouveau fichier (`<nom>-v2.manta` par défaut) et refuse d'écraser. `--ops` lit une liste d'opérations JSON
+(`-` = entrée standard) ; `reefkit-tools call mantalayers_describe_operations` les décrit. Les autres outils (`export_layers`,
+`generate_variants`, `render_region`, `measure_text`…) passent par `reefkit-tools call <outil> --args '{…}'`.
+
 ## Claminder
 
 ```powershell

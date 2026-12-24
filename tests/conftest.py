@@ -27,6 +27,12 @@ def fake_shrimpit() -> list[str]:
 
 
 @pytest.fixture
+def fake_mantalayers() -> list[str]:
+    """Launch command of a stand-in for mantalayers-mcp (--version, --allow-dir, --read-only)."""
+    return [sys.executable, str(FAKES / "fake_mantalayers.py")]
+
+
+@pytest.fixture
 def fake_claminder() -> list[str]:
     return [sys.executable, str(FAKES / "fake_claminder.py")]
 
