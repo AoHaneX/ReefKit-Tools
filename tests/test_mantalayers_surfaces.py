@@ -29,10 +29,10 @@ def test_config_add_dir_for_manta_layers(capsys, tmp_path):
     folder.mkdir()
     assert cli(capsys, "config", "add-dir", str(folder), "--connector", "mantalayers")[0] == 0
     config = cfg.load_config()
-    assert config.connectors.mantalayers.allowed_dirs == [str(folder.resolve())]
-    assert config.connectors.shrimpit.allowed_dirs == [] and config.connectors.mantalayers.read_only is True
-    assert cli(capsys, "config", "remove-dir", str(folder), "--connector", "mantalayers")[0] == 0
-    assert cfg.load_config().connectors.mantalayers.allowed_dirs == []
+    assert config.connectors.shrimpit.allowed_dirs == [str(folder.resolve())]  # the one list
+    assert config.connectors.mantalayers.read_only is True
+    assert cli(capsys, "config", "remove-dir", str(folder))[0] == 0
+    assert cfg.load_config().connectors.shrimpit.allowed_dirs == []
     with pytest.raises(SystemExit) as exit_:  # only connectors with folders are a choice
         main(["config", "add-dir", str(folder), "--connector", "claminder"])
     assert exit_.value.code == 2
