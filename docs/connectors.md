@@ -110,7 +110,7 @@ temporaire, puis exerce le **vrai** connecteur de Claminder en stdio (lecture, p
 et le **vrai** serveur HTTP de Claminder sur `127.0.0.1` (mode `http`, jeton Bearer valide puis refusé).
 
 ReefKit Tools ne contourne jamais les services de Claminder : c'est le lot proposé (`propose_changes`) puis appliqué
-(`apply_proposal`) qui fait foi, avec la clé d'idempotence de Claminder. Claminder n'est pas encore publié : sur un PC où il n'est pas
+(`apply_proposal`, ou d'un coup avec `preapproved` quand l'utilisateur a prévalidé dans sa demande) qui fait foi, avec la clé d'idempotence de Claminder. Claminder n'est pas encore publié : sur un PC où il n'est pas
 installé, il n'apparaît ni dans les connecteurs, ni dans le diagnostic, ni dans l'aide de la CLI.
 
 ## OctoTap

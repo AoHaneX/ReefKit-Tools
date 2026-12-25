@@ -131,6 +131,51 @@ def test_propose_then_apply_follows_claminders_flow(hub):
     run(scenario())
 
 
+def test_preapproved_goes_through_the_real_connector_like_the_direct_mcp(hub):
+    """Same behaviour as the tests of Claminder's own MCP: applied in one call, replay safe, warnings still asked."""
+
+    async def scenario():
+        await hub.refresh(deep=True)
+        found = lambda: hub.call_tool("claminder_search_tasks", {"query": "Prevalidee", "fields": ["title"]})  # noqa: E731
+        direct = await hub.call_tool(
+            "claminder_propose_changes",
+            {
+                "operations": [{"op": "task.create", "title": "Prevalidee"}],
+                "idempotency_key": "hub-pre:1",
+                "preapproved": True,
+            },
+        )
+        assert direct["status"] == "accepted" and direct["preapproved"] is True and len(direct["created"]) == 1
+        again = await hub.call_tool(
+            "claminder_propose_changes",
+            {
+                "operations": [{"op": "task.create", "title": "Prevalidee"}],
+                "idempotency_key": "hub-pre:1",
+                "preapproved": True,
+            },
+        )
+        assert again["batch"] == direct["batch"] and (await found())["count"] == 1  # no duplicate on a replay
+        warned = await hub.call_tool(
+            "claminder_propose_changes",
+            {
+                "operations": [
+                    {"op": "task.create", "title": "Prevalidee B", "scheduled_on": "2026-12-10", "due_on": "2026-12-01"}
+                ],
+                "idempotency_key": "hub-pre:2",
+                "preapproved": True,
+            },
+        )
+        assert warned["confirmation_reason"] and "status" not in warned and (await found())["count"] == 1
+        # no idempotency_key: refused, so a replayed request can never apply twice
+        with pytest.raises(ToolsError):
+            await hub.call_tool(
+                "claminder_propose_changes", {"operations": [{"op": "task.create", "title": "Z"}], "preapproved": True}
+            )
+        await hub.aclose()
+
+    run(scenario())
+
+
 def test_invalid_token_is_a_connection_error_without_leaking_it(hub, monkeypatch):
     async def scenario():
         monkeypatch.setenv("CLAMINDER_MCP_TOKEN", "clm_not-a-valid-token")

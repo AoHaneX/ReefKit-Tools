@@ -63,9 +63,12 @@ fichier arbitraire. Un assistant ne peut donc pas élargir ses propres droits.
   Windows : c'est le niveau de protection de la plupart des clients MCP. Créez un jeton dédié à ReefKit Tools et révoquez-le
   dans Claminder (*Paramètres › Agents IA*) si besoin.
 - **Écriture désactivée par défaut** (`read_only: true`).
-- Le flux est celui de Claminder : `propose_changes` prépare un lot, `apply_proposal` l'applique. ReefKit Tools n'appelle jamais
-  `apply_proposal` de lui-même. **Mais le serveur Claminder ne peut pas vérifier que l'utilisateur a donné son accord** :
-  c'est l'assistant qui doit le demander (consigne dans les descriptions des outils). Gardez la lecture seule si vous ne
+- Le flux est celui de Claminder : `propose_changes` prépare un lot, `apply_proposal` l'applique ; si l'utilisateur a
+  prévalidé les opérations dans sa demande, `propose_changes(preapproved=true)` fait les deux en un appel (ponctuel,
+  `idempotency_key` obligatoire, sans élargir les droits). ReefKit Tools n'appelle jamais `apply_proposal` ni ne positionne
+  `preapproved` de lui-même. **Mais le serveur Claminder ne peut pas vérifier que l'utilisateur a donné son accord**, que ce soit avant le lot
+  (`preapproved`) ou après (`apply_proposal`) : c'est l'assistant qui doit le demander ou le reconnaître (consigne dans les
+  descriptions des outils). Gardez la lecture seule si vous ne
   faites pas confiance à votre assistant sur ce point, ou utilisez la CLI (`claminder apply` demande confirmation).
 - ReefKit Tools n'accède jamais aux bases de données et ne contourne aucun service de Claminder.
 

@@ -3,7 +3,9 @@
 ReefKit Tools never touches Claminder's database or services. It talks to the official MCP server, locally (the
 ``Claminder.exe --mcp-stdio`` connector) or remotely (streamable HTTP). The token is read from an environment
 variable whose NAME is configured; it is never stored, logged or returned. Writes follow Claminder's own flow:
-``propose_changes`` only prepares a numbered batch, ``apply_proposal`` applies it after the user's agreement.
+``propose_changes`` prepares a numbered batch, ``apply_proposal`` applies it after the user's agreement. That agreement
+may have been given beforehand, in the request itself: ``propose_changes(preapproved=true)`` then creates and applies
+the batch in one call. Claminder cannot check the agreement, and ReefKit Tools never sets ``preapproved`` itself.
 """
 
 from __future__ import annotations
@@ -91,6 +93,10 @@ class ProposeParams(_P):
     source: str = "other"
     chat_url: str = ""
     detail: bool = False
+    preapproved: bool = Field(
+        False,
+        description="Only if the user explicitly pre-approved these operations in their request. Needs idempotency_key.",
+    )
 
 
 class ApplyParams(_P):
@@ -195,14 +201,18 @@ class ClaminderConnector(Connector):
             spec("list_proposals", "Change proposals by status (default pending).", ListProposalsParams),
             spec(
                 "propose_changes",
-                "Prepare a numbered batch of changes (max 100). Nothing changes unless the reply says auto_applied=true. "
-                "Show the batch text to the user and wait for their agreement before apply_proposal.",
+                "Prepare a numbered batch of changes (max 100). Applying needs the user's explicit agreement, which they "
+                'may have given up front in their request ("I pre-approve", "add them directly"): then pass '
+                "preapproved=true with an idempotency_key to create and apply in one call, for that request only. "
+                "Otherwise show the batch text and wait for their agreement before apply_proposal. Already applied "
+                "(status accepted, auto_applied or preapproved): do not call apply_proposal. confirmation_reason: not applied, ask.",
                 ProposeParams,
                 "write",
             ),
             spec(
                 "apply_proposal",
-                "Apply a proposed batch. Only after the user explicitly agreed to it.",
+                "Apply a proposed batch the user explicitly agreed to (after seeing it, or up front in their request). "
+                "Do not ask again for an agreement already given; do not call it for an applied batch.",
                 ApplyParams,
                 "write",
             ),

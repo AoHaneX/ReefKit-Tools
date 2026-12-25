@@ -51,7 +51,10 @@ def propose_changes(
     idempotency_key: str = "",
     source: str = "other",
     detail: bool = False,
+    preapproved: bool = False,
 ) -> dict[str, Any]:
+    if preapproved and not guard():
+        return {"batch": "B1", "status": "accepted", "preapproved": True, "created": ["T9NEW"]}
     if args.mode == "auto":
         return {"batch": "B1", "auto_applied": True, "created": ["T9NEW"]}
     return guard() or {"batch": "B1", "text": f"1. {operations[0].get('title', '?')}", "next": "apply_proposal"}
