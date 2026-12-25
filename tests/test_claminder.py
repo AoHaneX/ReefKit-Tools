@@ -95,6 +95,43 @@ def test_auto_applied_is_passed_through_untouched(fake_claminder, token):
     run(scenario())
 
 
+def test_preapproved_is_forwarded_only_when_asked_and_never_set_by_reefkit_tools(fake_claminder, token):
+    async def scenario():
+        hub = await start(stdio(fake_claminder, read_only=False))
+        schema = next(t for t in hub.exposed_tools() if t.name == "claminder_propose_changes").input_schema()
+        assert schema["properties"]["preapproved"]["default"] is False
+        plain = await hub.call_tool("claminder_propose_changes", {"operations": [{"op": "task.create", "title": "x"}]})
+        assert "preapproved" not in plain and "status" not in plain  # not applied: the user was not asked up front
+        direct = await hub.call_tool(
+            "claminder_propose_changes",
+            {"operations": [{"op": "task.create", "title": "x"}], "preapproved": True, "idempotency_key": "c:1"},
+        )
+        assert direct["preapproved"] is True and direct["status"] == "accepted" and direct["created"] == ["T9NEW"]
+        plan = await hub.call_tool(
+            "claminder_propose_changes",
+            {"operations": [{"op": "task.create", "title": "x"}], "preapproved": True},
+            CallContext(dry_run=True),
+        )
+        assert plan["dry_run"] is True  # a dry run never applies, pre-approved or not
+        await hub.aclose()
+
+    run(scenario())
+
+
+def test_tool_texts_no_longer_demand_a_second_agreement(fake_claminder, token):
+    async def scenario():
+        hub = await start(stdio(fake_claminder, read_only=False))
+        texts = {t.name: t.description for t in hub.exposed_tools()}
+        assert (
+            "up front" in texts["claminder_propose_changes"]
+            and "preapproved=true" in texts["claminder_propose_changes"]
+        )
+        assert "up front" in texts["claminder_apply_proposal"]
+        await hub.aclose()
+
+    run(scenario())
+
+
 def test_dry_run_never_calls_a_write_tool(fake_claminder, token):
     async def scenario():
         hub = await start(stdio([*fake_claminder, "--mode", "unauthorized"], read_only=False))

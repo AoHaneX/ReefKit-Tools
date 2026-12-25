@@ -128,6 +128,8 @@ def test_claminder_commands_and_no_secret_in_any_output(capsys, fake_claminder, 
     operations.write_text(json.dumps([{"op": "task.create", "title": "Call Anna"}]), encoding="utf-8")
     code, out, err = cli(capsys, "claminder", "propose", str(operations), "--json")
     assert code == 0 and json.loads(out)["batch"] == "B1"
+    code, out, err = cli(capsys, "claminder", "propose", str(operations), "--preapproved", "--json")
+    assert code == 0 and json.loads(out)["status"] == "accepted"  # the flag reached the connector
     code, out, err = cli(capsys, "claminder", "apply", "B1", "--yes", "--json")
     assert code == 0 and json.loads(out)["applied"] == 1
     assert TOKEN not in "".join(outputs) + out + err
