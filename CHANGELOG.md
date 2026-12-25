@@ -1,11 +1,12 @@
 # Journal des modifications
 
-## Non publié
+## 1.2.1 — 2026-12-25
 
 - Claminder : `claminder_propose_changes` accepte `preapproved` (faux par défaut, accord explicite déjà donné dans la demande ;
   `idempotency_key` exigée par Claminder) pour créer et appliquer un lot en un appel ; descriptions des outils et consignes du
   serveur corrigées (plus de second accord réclamé quand il est déjà donné) ; CLI `claminder propose --preapproved`.
   Compatible avec les clients existants : le paramètre n'est envoyé que s'il est demandé.
+
 ## 1.2.0 — 2026-12-24
 
 - Les dossiers autorisés valent pour toutes les applications (Shrimp'It, CoralPick, Manta Layers) : un seul
