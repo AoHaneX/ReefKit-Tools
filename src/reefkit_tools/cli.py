@@ -255,12 +255,15 @@ def _claminder(top: Any, leaf: Callable) -> None:
         if isinstance(data, dict) and data.get("summary") and not ns.summary:
             ns.summary = data["summary"]
         _put(arguments, ns, "summary", "idempotency_key")
+        if ns.preapproved:
+            arguments["preapproved"] = True
         return "claminder_propose_changes", arguments, cid
 
     q = leaf(sub, "propose", "prépare un lot de modifications (rien n'est appliqué)", propose)
     q.add_argument("file", help="JSON : liste d'opérations ou {operations, summary} ('-' = stdin)")
     q.add_argument("--summary")
     q.add_argument("--idempotency-key")
+    q.add_argument("--preapproved", action="store_true", help="vous prévalidez ce lot : créé et appliqué d'un coup (exige --idempotency-key)")  # fmt: skip
 
     def apply(ns: argparse.Namespace):
         if not ns.yes:

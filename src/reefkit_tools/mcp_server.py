@@ -19,7 +19,9 @@ LOG = logging.getLogger(__name__)
 
 INSTRUCTIONS = (
     "Tools for the user's local ReefKit applications. Only tools that are installed, configured and allowed are listed. "
-    "Changes are proposed first: show the proposal or preview to the user and wait for their agreement before confirming."
+    "Changes are proposed first and confirmed only with the user's explicit agreement: show the proposal or preview and "
+    'wait for it, unless the user already gave it, for these very operations, in their request ("I pre-approve", '
+    '"apply directly"). Never ask again for an agreement already given; never extend it to later requests. '
 )
 
 

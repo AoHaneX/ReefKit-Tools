@@ -6,7 +6,7 @@ ReefKit Tools est un petit programme local qui permet à un assistant IA (ou à 
 les applications de la suite ReefKit. On le connecte **une seule fois** à l'assistant ; chaque application compatible
 installée sur le PC s'ajoute ensuite à ses outils, dans la limite des permissions que vous avez accordées.
 
-> **État : version 1.1.0.** Ce qui est annoncé ici a été testé ; ce qui ne l'est pas est
+> **État : version 1.2.1.** Ce qui est annoncé ici a été testé ; ce qui ne l'est pas est
 > signalé dans [docs/connectors.md](docs/connectors.md#maturité) et [docs/mcp.md](docs/mcp.md#connecter-un-client).
 
 ```mermaid

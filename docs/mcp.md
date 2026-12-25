@@ -21,8 +21,8 @@ proposés. Les noms sont préfixés par l'application.
 | `coralpick_save_palette` `_add_favorite` `_load_palette` `_export_palette` | écriture ; **remplacer demande `confirm=true`** | oui |
 | `claminder_context` | **à appeler en premier** : date, fuseau, étiquettes, mode d'écriture | non |
 | `claminder_search_tasks` `_get_tasks` `_get_day_plan` `_list_birthdays` `_list_checklists` `_list_trash` `_list_proposals` | consultation | non |
-| `claminder_propose_changes` | prépare un lot numéroté, ne change rien | oui |
-| `claminder_apply_proposal` | applique un lot, après l'accord de l'utilisateur | oui |
+| `claminder_propose_changes` | prépare un lot numéroté ; avec `preapproved=true` (accord déjà donné dans la demande), le crée et l'applique en un appel | oui |
+| `claminder_apply_proposal` | applique un lot, avec l'accord de l'utilisateur (après le lot, ou donné à l'avance) | oui |
 | `octotap_list_macros` `_get_macro` `_validate_macro` | consultation et validation de macros | non |
 | `octotap_save_macro` `_duplicate_macro` `_export_macros` | écriture de fichiers de macros, **seulement avec `confirm=true`** | oui |
 | `octotap_list_profile_macros` `_get_profile_macro` | lecture de votre vrai profil OctoTap ; **absents tant que `octotap.profile_read` n'est pas activé** | non |
@@ -47,10 +47,19 @@ Une réponse réussie contient le JSON compact en texte et en `structuredContent
 le texte est `{"error":{"code","message","hint"}}` ; les codes sont ceux de la [CLI](cli.md#codes-de-sortie)
 (`permission_denied`, `unavailable`, `invalid_input`, `connection_error`, `timeout`, `tool_error`…).
 
-Côté Claminder, un lot préparé n'est pas appliqué : le texte du lot doit être montré à l'utilisateur, et
-`claminder_apply_proposal` n'est appelé qu'après son accord. Si la réponse de `propose_changes` contient
-`auto_applied: true`, Claminder a appliqué lui-même un lot d'ajouts parce que l'utilisateur l'a réglé ainsi : ReefKit Tools
-ne fait que le rapporter.
+Côté Claminder, l'application d'un lot exige l'accord explicite de l'utilisateur, qui peut venir après le lot ou avant,
+dans sa demande :
+
+- accord après : le texte du lot est montré à l'utilisateur, et `claminder_apply_proposal` n'est appelé qu'ensuite ;
+- accord déjà donné (« je prévalide », « ajoute-les directement »…) : l'assistant ne redemande rien et appelle
+  `claminder_propose_changes` avec `preapproved: true` et une `idempotency_key` ; Claminder crée et applique le lot
+  (`status`, `created`), sans effet sur les demandes suivantes. Un avertissement ou une suppression définitive
+  d'anniversaire (`confirmation_reason`) laisse le lot en attente : il faut alors l'accord de l'utilisateur ;
+- si la réponse contient `auto_applied: true`, Claminder a appliqué lui-même un lot d'ajouts parce que l'utilisateur l'a
+  réglé ainsi (option permanente, distincte) : ReefKit Tools ne fait que le rapporter.
+
+Le comportement est celui du serveur MCP de Claminder (HTTP ou stdio) : ReefKit Tools ne fait que transmettre `preapproved`
+(jamais de lui-même), et reste soumis à `read_only` et au mode essai à blanc (`dry_run` n'applique rien).
 
 ### Délais, arrêt, actualisation
 
