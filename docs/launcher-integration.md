@@ -54,6 +54,14 @@ L'interface assistant existe depuis CoralPick 1.1.0 ; ReefKit Tools reconnaît s
 `_internal\coralpick\assets\agent.json` sans lancer l'application. Le catalogue du launcher liste `coralpick` parmi les
 applications compatibles de `reefkit-tools`.
 
+## SardiPing
+
+L'interface assistant est dans l'application (`SardiPing.exe --api`) ; ReefKit Tools reconnaît sa présence au fichier
+`_internal\sardiping\assets\agent.json` (à côté de `SardiPing.exe`, identifiant du launcher `sardiping`, AppId Inno
+`{6CF2534F-AE91-4B01-86B8-D05B77311BB1}`) sans lancer l'application. La version 1.0.0 offre quatorze opérations ; la
+consommation par programme, la liste et le redémarrage des cartes demandent une version plus récente : sur une 1.0.0, ces
+trois outils répondent « Update SardiPing » (`unavailable`), les autres fonctionnent. Aucun changement du launcher.
+
 ## Manta Layers
 
 Le serveur MCP de Manta Layers est livré **dans le dossier de l'application** (`mcp\mantalayers-mcp.exe`) à partir de la

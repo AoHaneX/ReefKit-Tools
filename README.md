@@ -17,6 +17,7 @@ flowchart LR
     T --> O["OctoTap"]
     T --> P["CoralPick"]
     T --> M["Manta Layers"]
+    T --> D["SardiPing"]
 ```
 
 ## Ce que ça fait
@@ -27,6 +28,7 @@ flowchart LR
 | **OctoTap** | concevoir et valider des macros, lire celles de votre profil (si vous l'autorisez) | écrit des fichiers `.octotap.json` que vous importez vous-même dans OctoTap ; rien n'est exécuté |
 | **CoralPick** (1.1.0 ou plus) | extraire les couleurs d'une image, gérer les palettes, harmonies, contraste, exports (CSS, QSS, Tailwind, JSON, texte, PNG) | demande à CoralPick lui-même ; la fenêtre ouverte se met à jour, rien n'est remplacé sans votre accord |
 | **Manta Layers** (1.3.0 ou plus) | inspecter, modifier par lot, prévisualiser et exporter des projets `.manta` | pilote `mantalayers-mcp` de Manta Layers ; lecture seule par défaut, jamais d'écrasement : chaque lot produit un nouveau fichier |
+| **SardiPing** (1.0.0 ou plus) | état de la connexion, débit, volume, consommation par programme, pannes, diagnostic, tests de débit, cartes réseau ; redémarrer les cartes si vous l'autorisez | demande à SardiPing lui-même (une seule surveillance) ; le redémarrage reste refusé tant que vous ne le cochez pas dans SardiPing, et Windows demande votre accord à l'écran |
 
 Une application absente ou en panne n'empêche pas les autres de fonctionner : ses outils ne sont simplement pas proposés.
 

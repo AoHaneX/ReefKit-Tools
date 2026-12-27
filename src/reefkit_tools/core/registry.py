@@ -25,9 +25,17 @@ def connector_classes() -> list[type[Connector]]:
     from reefkit_tools.connectors.coralpick import CoralpickConnector
     from reefkit_tools.connectors.mantalayers import MantalayersConnector
     from reefkit_tools.connectors.octotap import OctotapConnector
+    from reefkit_tools.connectors.sardiping import SardipingConnector
     from reefkit_tools.connectors.shrimpit import ShrimpitConnector
 
-    return [ShrimpitConnector, ClaminderConnector, OctotapConnector, CoralpickConnector, MantalayersConnector]
+    return [
+        ShrimpitConnector,
+        ClaminderConnector,
+        OctotapConnector,
+        CoralpickConnector,
+        MantalayersConnector,
+        SardipingConnector,
+    ]
 
 
 class _NoParams(BaseModel):

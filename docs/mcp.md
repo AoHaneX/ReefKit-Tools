@@ -19,6 +19,10 @@ proposés. Les noms sont préfixés par l'application.
 | `coralpick_extract_colors` | couleurs dominantes d'une image et leur proportion ; `save_as` les enregistre | non (`save_as` : oui) |
 | `coralpick_compare_colors` `_check_contrast` | écart Delta E 2000 ; contraste WCAG AA/AAA | non |
 | `coralpick_save_palette` `_add_favorite` `_load_palette` `_export_palette` | écriture ; **remplacer demande `confirm=true`** | oui |
+| `sardiping_status` `_network` `_usage` `_volume` `_apps` `_latency` `_outages` `_speed_history` `_statistics` `_adapters` | état de la connexion, débit utilisé, volume, consommation par programme (nom seulement), pannes, tests passés, cartes réseau ; `sardiping_status` ne démarre jamais SardiPing | non |
+| `sardiping_test_result` `_restart_result` | avancement d'un test ou d'un redémarrage (identifiant, sinon le dernier) | non |
+| `sardiping_diagnose` `_speedtest` `_download` `_test_cancel` | diagnostic, test de débit ou téléchargement réel (utilisent des données, dans les limites choisies dans SardiPing), annulation de **son propre** test | oui |
+| `sardiping_restart` | redémarre les cartes réseau (`scope` ou `name`) : **coupe la connexion** ; refusé tant que l'utilisateur ne l'a pas autorisé dans SardiPing, et Windows demande son accord à l'écran | oui |
 | `claminder_context` | **à appeler en premier** : date, fuseau, étiquettes, mode d'écriture | non |
 | `claminder_search_tasks` `_get_tasks` `_get_day_plan` `_list_birthdays` `_list_checklists` `_list_trash` `_list_proposals` | consultation | non |
 | `claminder_propose_changes` | prépare un lot numéroté ; avec `preapproved=true` (accord déjà donné dans la demande), le crée et l'applique en un appel | oui |
@@ -63,7 +67,7 @@ Le comportement est celui du serveur MCP de Claminder (HTTP ou stdio) : ReefKit 
 
 ### Délais, arrêt, actualisation
 
-- Chaque connecteur a un délai par appel (`timeout_s` : 180 s Shrimp'It, 30 s Claminder, 60 s sinon). Un appel trop long
+- Chaque connecteur a un délai par appel (`timeout_s` : 180 s Shrimp'It, 120 s Manta Layers et SardiPing, 30 s Claminder, 60 s sinon). Un appel trop long
   est interrompu et son sous-processus est arrêté. Les clients ont aussi leur propre délai : voir leur documentation.
 - Fin de session = arrêt de tous les sous-processus (testé).
 - **Actualisation** : ReefKit Tools relit `config.json` avant chaque requête s'il a changé. Les clients qui reçoivent la
