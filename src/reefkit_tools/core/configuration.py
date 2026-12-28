@@ -75,12 +75,19 @@ class CoralpickConfig(ConnectorConfig):
     command: list[str] | None = None  # explicit launch command (development); default: auto-detected CoralPick.exe
 
 
+class SardipingConfig(ConnectorConfig):
+    timeout_s: float = Field(120, gt=0, le=3600)  # a first per-program reading takes about 30 s, a cold start 25 s
+    command: list[str] | None = None  # explicit launch command (development); default: auto-detected SardiPing.exe
+    start_app: bool = True  # may an assistant's request start SardiPing in the background when it is closed?
+
+
 class ConnectorsConfig(_Base):
     shrimpit: ShrimpitConfig = ShrimpitConfig()
     claminder: ClaminderConfig = ClaminderConfig()
     octotap: OctotapConfig = OctotapConfig()
     coralpick: CoralpickConfig = CoralpickConfig()
     mantalayers: MantalayersConfig = MantalayersConfig()
+    sardiping: SardipingConfig = SardipingConfig()
 
     @model_validator(mode="after")
     def _one_folder_list(self) -> ConnectorsConfig:

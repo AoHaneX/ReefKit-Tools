@@ -121,6 +121,7 @@ def build_parser() -> argparse.ArgumentParser:
     _octotap(top, leaf)
     _coralpick(top, leaf)
     _mantalayers(top, leaf)
+    _sardiping(top, leaf)
     return parser
 
 
@@ -385,6 +386,59 @@ def _coralpick(top: Any, leaf: Callable) -> None:
     q.add_argument("-o", "--output", dest="output_path", help="fichier à écrire (sinon le texte est affiché)")
     confirm(q, "remplace un fichier existant")
     allow(q)
+
+
+def _sardiping(top: Any, leaf: Callable) -> None:
+    from reefkit_tools.connectors.sardiping import TOOLS
+
+    group = top.add_parser("sardiping", help="connexion Internet : état, latence, volumes, programmes, tests, cartes")
+    sub = group.add_subparsers(dest="sub", metavar="action", required=True)
+    cid = "sardiping"
+    # name, tool, help, then (parameter, type, help) for each option: the validation is the tool's own
+    commands = (
+        ("status", "sardiping_status", "SardiPing tourne-t-il ? (ne le démarre pas)", ()),
+        ("network", "sardiping_network", "état de la connexion maintenant", ()),
+        ("usage", "sardiping_usage", "débit utilisé, moyenne et pic", (("seconds", int, "fenêtre (10 à 3600 s)"),)),
+        ("volume", "sardiping_volume", "octets reçus et envoyés par toute la connexion",
+         (("seconds", int, "durée avant maintenant ou avant --until"), ("since", float, "début (secondes epoch)"),
+          ("until", float, "fin (secondes epoch)"))),
+        ("apps", "sardiping_apps", "octets reçus et envoyés par programme",
+         (("seconds", int, "période (3600 s à 30 jours)"), ("limit", int, "programmes listés (1 à 100)"))),
+        ("latency", "sardiping_latency", "latence, gigue, pertes", (("seconds", int, "fenêtre (10 s à 30 jours)"),)),
+        ("outages", "sardiping_outages", "pannes datées",
+         (("days", int, "derniers jours (1 à 365)"), ("limit", int, "pannes listées (1 à 200)"))),
+        ("speeds", "sardiping_speed_history", "résultats de tests de débit passés",
+         (("days", int, "derniers jours"), ("limit", int, "résultats listés"),
+          ("kind", str, "quick, full, down, up ou download"))),
+        ("stats", "sardiping_statistics", "disponibilité et moyennes sur une période",
+         (("days", int, "derniers jours (1 = aujourd'hui)"),)),
+        ("adapters", "sardiping_adapters", "cartes réseau que Windows connaît", ()),
+        ("diagnose", "sardiping_diagnose", "lance le diagnostic de la connexion", ()),
+        ("speedtest", "sardiping_speedtest", "lance un test de débit (utilise des données)",
+         (("kind", str, "quick, full, down ou up"),)),
+        ("download", "sardiping_download", "lance un téléchargement réel (utilise des données)",
+         (("size_mb", float, "taille en Mo (obligatoire)"),)),
+        ("result", "sardiping_test_result", "avancement et résultat d'un test",
+         (("operation", str, "identifiant (sinon le dernier)"),)),
+        ("cancel", "sardiping_test_cancel", "annule un test lancé par un assistant",
+         (("operation", str, "identifiant (sinon celui en cours)"),)),
+        ("restart", "sardiping_restart", "redémarre des cartes réseau (coupe la connexion ; Windows demande l'accord)",
+         (("scope", str, "wired, wifi ou all"), ("name", str, "nom exact d'une carte"))),
+        ("restart-result", "sardiping_restart_result", "résultat d'un redémarrage",
+         (("id", str, "identifiant (sinon le dernier)"),)),
+    )  # fmt: skip
+    assert {c[1] for c in commands} == {t.name for t in TOOLS}  # every tool has its command
+
+    for name, tool_name, help_, options in commands:
+
+        def build(ns: argparse.Namespace, tool_name: str = tool_name, options: tuple = options):
+            arguments: dict[str, Any] = {}
+            _put(arguments, ns, *(o[0] for o in options))
+            return tool_name, arguments, cid
+
+        p = leaf(sub, name, help_, build)
+        for parameter, kind, text in options:
+            p.add_argument("--" + parameter.replace("_", "-"), dest=parameter, type=kind, help=text)
 
 
 def _mantalayers(top: Any, leaf: Callable) -> None:

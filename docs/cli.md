@@ -77,6 +77,27 @@ Formats : `json`, `css` (variables), `qss` (PySide6 / Qt), `tailwind` (thème v4
 `-o` obligatoire). `--confirm` n'est nécessaire que pour remplacer une palette ou un fichier existant, ou pour charger une
 palette par-dessus des couleurs non enregistrées. `--allow-dir <dossier>` autorise un dossier pour une seule commande.
 
+## SardiPing
+
+```powershell
+reefkit-tools sardiping status                       # tourne-t-il ? (ne le démarre pas)
+reefkit-tools sardiping network                      # état, latence, pertes, débit utilisé et dernier débit mesuré
+reefkit-tools sardiping usage [--seconds 300]        # débit utilisé, moyenne et pic
+reefkit-tools sardiping volume --seconds 86400       # octets reçus et envoyés (ou --since / --until, secondes epoch)
+reefkit-tools sardiping apps --limit 10              # octets par programme (la première lecture dure ~20 s)
+reefkit-tools sardiping latency | outages | speeds | stats [--days 7]
+reefkit-tools sardiping adapters                     # les cartes réseau que Windows connaît
+reefkit-tools sardiping diagnose                     # puis : reefkit-tools sardiping result
+reefkit-tools sardiping speedtest --kind quick       # utilise des données ; puis : sardiping result
+reefkit-tools sardiping download --size-mb 50        # téléchargement réel ; --size-mb est obligatoire
+reefkit-tools sardiping restart --scope wifi         # coupe la connexion ; refusé tant que SardiPing ne l'autorise pas
+reefkit-tools sardiping restart-result               # running, puis ok / down / denied / timeout / busy / none / failed
+```
+
+`--dry-run` décrit un lancement (test, redémarrage) sans l'envoyer. Une commande autre que `status` démarre SardiPing en
+arrière-plan s'il est fermé (`sardiping.start_app`, vrai par défaut ; jamais en lecture seule) ; `result`, `cancel` et
+`restart-result` ne le démarrent pas. Le délai par défaut est 120 s (`sardiping.timeout_s`).
+
 ## Manta Layers
 
 ```powershell

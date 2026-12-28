@@ -47,6 +47,58 @@ enregistrées, renvoie `needs_confirmation` sans rien faire tant que `confirm` n
 être dans un dossier autorisé (`config add-dir`, les mêmes que pour Shrimp'It). Extraction : pixels transparents ignorés,
 couleurs proches (ΔE 2000 < 8) réunies, proportion = part réelle de l'image (la somme peut être inférieure à 100 %).
 
+## SardiPing
+
+**Demande à SardiPing** (`SardiPing.exe --api requête.json réponse.json`) : ReefKit Tools ne mesure rien, il interroge
+**l'application qui tourne** (une seule surveillance, une seule base, une seule file de tests). SardiPing 1.0.0 ou plus
+(`>=1.0,<2`), lu dans `_internal\sardiping\assets\agent.json` à côté de l'exécutable : une version sans ce fichier n'est
+**jamais lancée**, elle apparaît `incompatible`.
+
+**Détection** : réglage `sardiping.command` (développement : `["<python>", "-m", "sardiping"]`, sondé par `app.status`, sans
+démarrer l'application) ; sinon `SardiPing.exe` de l'installation enregistrée par le launcher (clé `sardiping`) ou par son
+installeur (AppId `{6CF2534F-AE91-4B01-86B8-D05B77311BB1}`), sinon dans le `PATH`. `doctor --deep` appelle `app.status`.
+
+| Situation | Effet d'une demande |
+| --- | --- |
+| SardiPing ouvert (fenêtre ou zone de notification) | la demande passe par son canal local (réservé au même utilisateur Windows) |
+| SardiPing fermé, `sardiping.start_app` vrai (défaut), connecteur pas en lecture seule | il est démarré en arrière-plan, **hors du processus de l'assistant** : fermer la connexion n'arrête pas la surveillance ; la réponse porte `app_started: true`. Un SardiPing qui vient de démarrer n'a pas d'historique |
+| SardiPing fermé, démarrage interdit | erreur `unavailable` |
+| `sardiping_status`, `_test_result`, `_restart_result`, `_test_cancel` | ne démarrent jamais SardiPing : ils parlent de ce qui tournait |
+| « Assistants IA » décoché dans les Réglages de SardiPing | `permission_denied` (case cochée par défaut ; un assistant ne peut pas la modifier) |
+| Un SardiPing trop ancien pour un outil | `unavailable` avec « Update SardiPing » (la 1.0.0 n'a pas `_apps`, `_adapters`, `_restart`) |
+
+**Outils** (17, un par opération de SardiPing) :
+
+| Outil | Rôle | Écriture |
+| --- | --- | --- |
+| `sardiping_status` | tourne-t-il, version, test en cours, limites accordées aux assistants | non |
+| `sardiping_network` | état maintenant, latence, pertes, DNS, HTTPS ; débit **utilisé** et dernier débit **mesuré** (jamais mélangés) | non |
+| `sardiping_usage` | débit utilisé moyen et pic sur 10 s à 1 h | non |
+| `sardiping_volume` | octets reçus et envoyés par toute la connexion (jusqu'à 60 jours), d'après le compteur de Windows | non |
+| `sardiping_apps` | octets par programme (nom seulement, jamais le chemin), part, connexions ; 1 h à 30 jours ; **~20 s la première fois** (plus si Windows est occupé : redemander) | non |
+| `sardiping_latency` `_outages` `_speed_history` `_statistics` | latence, pannes, tests passés, disponibilité et moyennes | non |
+| `sardiping_adapters` | cartes réseau que Windows connaît (sans adresse) | non |
+| `sardiping_diagnose` `_speedtest` `_download` | lancent une opération (utilise des données, plafonds de l'utilisateur) ; rendent un identifiant à suivre avec `sardiping_test_result` | oui |
+| `sardiping_test_result` `_test_cancel` | avancement ; annulation de **son propre** test seulement | non / oui |
+| `sardiping_restart` | redémarre les cartes d'une portée (`wired`, `wifi`, `all`) ou **une carte par son nom exact** ; suivre avec `sardiping_restart_result` | oui |
+
+**Le redémarrage des cartes** est le seul outil qui touche à Windows, et il coupe la connexion. Garde-fous, tous dans
+SardiPing : réglage « Autoriser un assistant à redémarrer les cartes réseau » **décoché par défaut** (`permission_denied`
+sinon, avec la marche à suivre pour l'utilisateur), refus pendant un test de débit ou un autre redémarrage, carte réelle
+listée par Windows seulement, et **invite de Windows sur l'écran de l'utilisateur** à chaque fois (l'assistant ne peut pas la
+valider ; refusée, le résultat est `denied`). ReefKit Tools y ajoute le mode essai (`--dry-run`) et la lecture seule.
+Résultat de `sardiping_restart_result` : `ok`, `down` (redémarrée mais pas revenue après 30 s), `denied`, `timeout`,
+`busy`, `none` (aucune carte de ce type : rien demandé à Windows), `failed`.
+
+**Opérations longues** : `diagnose`, `speedtest` et `download` rendent tout de suite `{"id","state":"running","poll_with":…}` ;
+l'assistant interroge `sardiping_test_result` jusqu'à `done`, `failed` ou `cancelled`. Le test continue si l'assistant se
+déconnecte. **Lectures lentes** (`volume`, `apps`, `adapters`) : Windows PowerShell, une trentaine de secondes la première
+fois ; le délai du connecteur (120 s) les couvre.
+
+**Réglages** (`sardiping.*`) : `enabled`, `read_only` (faux par défaut : en lecture seule, les cinq outils actifs
+disparaissent et un SardiPing fermé n'est pas démarré), `timeout_s` (120), `start_app` (vrai), `command` (développement).
+Aucun dossier : aucun outil ne lit ni n'écrit de fichier.
+
 ## Manta Layers
 
 **Pilote** `mantalayers-mcp` (serveur MCP stdio de Manta Layers, qui utilise le modèle et le moteur de rendu de l'éditeur
@@ -163,6 +215,7 @@ fichiers à importer. Aucune macro n'est jamais exécutée par ReefKit Tools.
 | Manta Layers | création, inspection, plan, aperçu (image MCP), application dans une **nouvelle** version et export PNG sur le **vrai** serveur, dossier avec espaces et accents, refus hors dossier, serveur lancé en lecture seule ; contrat identique au serveur ; pannes, délai, sortie parasite et contrat différent avec un faux serveur | `mantalayers-mcp.exe` compilé et installé par le launcher (avec Python absent) ; client MCP réel d'un assistant recevant l'image | **élevée** côté logique, **à confirmer** côté installation |
 | Claminder | lecture, proposition, application sur le **vrai** connecteur avec compte fictif (stdio), puis HTTP + jeton Bearer sur le **vrai** serveur en local | OAuth ; l'exe `Claminder.exe --mcp-stdio` ; serveur distant réel ; application non publiée | **moyenne** (bêta) |
 | CoralPick | scénarios complets par MCP et CLI contre le **vrai** CoralPick et les deux exécutables construits, fenêtre ouverte et fermée | session avec un assistant réel ; fenêtre affichée à l'écran ; installeur | **élevée** ; demande CoralPick 1.1.0 ou plus |
+| SardiPing | contre le **vrai** SardiPing (sans fenêtre, profil temporaire), démarré par la requête puis conservé après la fin de la session MCP : lectures (état, pannes, statistiques, débit utilisé), cartes réseau, consommation par programme (aucun chemin dans la réponse), diagnostic suivi jusqu'à son résultat, redémarrage **refusé** tant que le réglage est décoché (rien n'est redémarré) ; les 17 outils, le contrat et les erreurs avec un faux SardiPing | **redémarrage réel d'une carte avec l'invite de Windows** ; test de débit et téléchargement réels (non lancés) ; assistant réel ; SardiPing 1.0.0 publié n'a pas les outils `_apps`, `_adapters`, `_restart` ; deux « réponse illisible » passagères du canal local de SardiPing pendant la mise au point, jamais revues depuis (plus de 30 exécutions de ce test, dont 23 avec le canal tracé, et ~190 requêtes à froid dont sous charge maximale) : cause non trouvée ; la lecture par programme, elle, dépassait 90 s deux fois sur sept et a été accélérée côté SardiPing | **élevée** côté logique, **à confirmer** côté redémarrage réel |
 | OctoTap | validation = règles d'OctoTap ; importeur officiel accepte les fichiers (FakeBackend) ; lecture d'un vrai profil créé par OctoTap, sans le modifier | import dans l'application graphique ; écriture dans le profil ; planification | **partielle par conception** : fichiers à importer, profil en lecture seule |
 
 ## Ajouter une application

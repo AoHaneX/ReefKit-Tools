@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## Non publié
+
+- Connecteur SardiPing (1.0.0 ou plus ; la consommation par programme, la liste des cartes et leur redémarrage
+  demandent une version plus récente que la 1.0.0) : état de la connexion, débit utilisé, volume sur toute période, consommation par programme, latence,
+  pannes, historique et statistiques, diagnostic, tests de débit et de téléchargement, cartes réseau et **redémarrage
+  des cartes** (`sardiping_*`, 17 outils) ; commande `reefkit-tools sardiping`. SardiPing est démarré en arrière-plan par
+  une demande s'il est fermé (`sardiping.start_app`), jamais par `sardiping_status`.
+
 ## 1.2.1 — 2026-12-25
 
 - Claminder : `claminder_propose_changes` accepte `preapproved` (faux par défaut, accord explicite déjà donné dans la demande ;

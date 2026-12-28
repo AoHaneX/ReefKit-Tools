@@ -21,6 +21,13 @@ fichier arbitraire. Un assistant ne peut donc pas élargir ses propres droits.
 - **CoralPick** : les chemins d'images et d'exports sont contrôlés avant qu'il les voie ; un export doit porter l'extension
   de son format et ne remplace un fichier qu'avec `confirm`. Le tube local de la fenêtre (même compte Windows seulement)
   n'accepte que la lecture et l'écriture des couleurs, jamais un chemin de fichier.
+- **SardiPing** : aucun chemin, aucune adresse, aucune commande n'est acceptée ; les réponses ne contiennent ni adresse IP,
+  ni adresse MAC, ni chemin de programme. Le seul outil qui touche à Windows, `sardiping_restart`, coupe la connexion : il
+  n'accepte qu'une portée (`wired`, `wifi`, `all`) ou le nom exact d'une vraie carte que Windows liste, SardiPing le refuse
+  tant que son utilisateur n'a pas coché « Autoriser un assistant à redémarrer les cartes réseau » (décoché par défaut ; un
+  assistant ne peut pas le cocher), refuse pendant un test de débit ou un autre redémarrage, et **Windows demande l'accord de
+  l'utilisateur à l'écran** à chaque fois : l'assistant ne peut pas le donner. Ces refus sont ceux de SardiPing, pas seulement
+  de ReefKit Tools : `sardiping.read_only` retire en plus tous les outils actifs.
 - **Originaux intacts** : Shrimp'It n'écrit que de nouveaux fichiers (test sur le vrai serveur : empreinte de l'original
   inchangée).
 - **Lecture seule** : en lecture seule, les outils d'écriture ne sont ni listés ni acceptés.
