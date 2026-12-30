@@ -26,6 +26,7 @@ def connector_classes() -> list[type[Connector]]:
     from reefkit_tools.connectors.mantalayers import MantalayersConnector
     from reefkit_tools.connectors.octotap import OctotapConnector
     from reefkit_tools.connectors.sardiping import SardipingConnector
+    from reefkit_tools.connectors.seav import SeavConnector
     from reefkit_tools.connectors.shrimpit import ShrimpitConnector
 
     return [
@@ -35,6 +36,7 @@ def connector_classes() -> list[type[Connector]]:
         CoralpickConnector,
         MantalayersConnector,
         SardipingConnector,
+        SeavConnector,
     ]
 
 

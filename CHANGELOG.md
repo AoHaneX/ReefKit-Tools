@@ -8,6 +8,23 @@
   des cartes** (`sardiping_*`, 17 outils) ; commande `reefkit-tools sardiping`. SardiPing est démarré en arrière-plan par
   une demande s'il est fermé (`sardiping.start_app`), jamais par `sardiping_status`.
 
+- Connecteur SeaV (0.2 ou plus ; publié en accès caché, donc seulement listé sur un PC qui l'a) : 11 outils groupés `seav_*`
+  pour piloter le créateur de CV de bout en bout — état, profil, bibliothèques multilingues, éléments, import de données
+  professionnelles, CV et reformulations par CV, apparence, thèmes, contrôles, PDF et sauvegardes. Rien d'existant n'est
+  remplacé sans `confirm=true`, ce qui est ajouté reste « à confirmer ». Seuls `seav_status`, `seav_search` et
+  `seav_validate` sont en lecture seule. Commande `seav`.
+  `seav_document` diagnostique et améliore un CV seul (`diagnose`, `suggest`, `improve`, `restore`, `verify`, `render`,
+  `compare`) : identifiants de problèmes stables, travail sur une copie d'après des impressions réelles, `apply` faux par
+  défaut, sauvegarde et appel de restauration rendus, verrous (`lock`), aucun contenu retiré sans `confirm`, PDF vérifié
+  (`validated` jamais vrai si le moteur échoue) ; réponses compactes (`detail: ids`, `compact`). Il distingue les CV de
+  référence des CV uniques (`type`), marque ceux qu'un assistant crée (`provenance`) et supprime des CV uniques en lot
+  (`delete_unique`, aperçu puis `confirm=true`, jamais un CV de référence). Il mesure le remplissage (`fill`), liste ce qu'un
+  CV laisse de la bibliothèque (`unused`) et optimise la mise en page sans toucher au contenu (`optimize` : `goal=auto`,
+  `target_fill`, `priority=lisibilite|espaces`, `advice`). `seav_appearance` règle la densité et les sauts de page ;
+  `seav_themes` pilote la bibliothèque de thèmes (créer, dupliquer, favoris, thème préféré, export et import `.seavtheme`).
+  Correspondances entre langues : `seav_search translations`, `seav_items add_translation` (traduction écrite par
+  l'assistant, à confirmer, sans jamais traduire seul), `link` / `unlink`.
+
 ## 1.2.1 — 2026-12-25
 
 - Claminder : `claminder_propose_changes` accepte `preapproved` (faux par défaut, accord explicite déjà donné dans la demande ;

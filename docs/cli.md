@@ -98,6 +98,30 @@ reefkit-tools sardiping restart-result               # running, puis ok / down /
 arrière-plan s'il est fermé (`sardiping.start_app`, vrai par défaut ; jamais en lecture seule) ; `result`, `cancel` et
 `restart-result` ne le démarrent pas. Le délai par défaut est 120 s (`sardiping.timeout_s`).
 
+## SeaV
+
+Un groupe par outil MCP (`status`, `profile`, `library`, `search`, `items`, `import`, `document`, `appearance`, `validate`,
+`export`) : `reefkit-tools seav <outil> <action> [--cv ID] [--library CODE] [--confirm] [--set CLÉ=VALEUR] [--args '{...}'] [--allow-dir DOSSIER]`.
+Mêmes paramètres, mêmes validations et mêmes refus que par MCP. Les chemins sont rendus absolus.
+
+```powershell
+reefkit-tools seav status                                           # à lire en premier
+reefkit-tools seav search list --set status=a_confirmer             # ce qui attend l'utilisateur
+reefkit-tools seav import preview --args '{"data": {"nom": "Camille", "competences": [{"titre": "Langages", "elements": ["Rust"]}]}}'
+reefkit-tools seav import apply --set path="C:\CV\mon-cv.md" --allow-dir C:\CV
+reefkit-tools seav document create --set name="Offre Rust" --set title="Développeuse Rust"
+reefkit-tools seav document reword --cv offre-rust --args '{"entries": [{"id": "mission-1", "text": "Conception d'un service Rust."}]}'
+reefkit-tools seav document delete --cv offre-rust [--confirm]      # sans --confirm : aperçu, rien n'est supprimé
+reefkit-tools seav document list --set type=unique --set provenance=assistant
+reefkit-tools seav document delete_unique [--confirm]               # tous les CV uniques ; sans --confirm : la liste, rien n'est supprimé
+reefkit-tools seav document fill --cv offre-rust --set verify=true --set advice=true   # pages, mots, % occupé, place restante
+reefkit-tools seav document optimize --cv offre-rust --set goal=une_page --set apply=false   # mise en page seule, rien n'est enregistré
+reefkit-tools seav document optimize --cv offre-rust --set goal=une_page --set target_fill=92 --set priority=lisibilite --set advice=true   # remplir à 92 %, texte d'abord, puis ce qu'on pourrait ajouter
+reefkit-tools seav validate final --cv offre-rust
+reefkit-tools seav export pdf --cv offre-rust --set dest_dir="C:\CV\pdf" --allow-dir C:\CV
+reefkit-tools --dry-run seav items archive --set ids='["m1"]'       # SeaV vérifie, n'écrit rien
+```
+
 ## Manta Layers
 
 ```powershell

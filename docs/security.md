@@ -96,6 +96,31 @@ OctoTap : lisez l'aperçu et les avertissements (cible « fenêtre active », ab
 parfois du texte saisi : l'activer revient à autoriser l'assistant à le lire. Pour « modifier », l'assistant enregistre une
 copie dans le dossier de ReefKit Tools, que vous importez vous-même.
 
+## SeaV : des données personnelles, jamais écrasées sans accord
+
+- **Un seul moteur** : ReefKit Tools ne lit ni n'écrit jamais l'espace de travail de SeaV. Il lance `SeaV.exe --api`
+  (processus court, liste d'arguments fixe, sans shell) ; SeaV applique ses propres règles, fenêtre ouverte ou non.
+- **Rien d'existant n'est remplacé ni supprimé sans accord** : un champ rempli, une suppression, une restauration, le
+  remplacement d'une bibliothèque renvoient `needs_confirmation` et ne changent rien tant que `confirm=true` manque.
+- **Suppression en lot limitée aux CV uniques** : `seav_document delete_unique` ne retire que des CV de type `unique`,
+  après avoir listé ces CV ; un CV de référence cité est refusé, le dernier CV d'un espace de travail ne part jamais, le
+  profil et les bibliothèques ne sont pas touchés, et chaque CV supprimé reste dans la sauvegarde.
+- **Rien d'inventé** : les consignes des outils interdisent d'inventer expérience, diplôme, certification, compétence ou
+  chiffre ; ce qu'un assistant ajoute ou importe est « à confirmer », marqué de sa source et de sa date, et **bloque
+  l'export final** des CV qui l'impriment tant que l'utilisateur ne l'a pas confirmé.
+- **Traductions jamais automatiques** : SeaV ne traduit rien lui-même. `seav_items add_translation` n'enregistre que le
+  texte écrit par l'assistant, dans une langue cible, en « à confirmer » ; il n'écrase jamais l'autre version (une langue
+  qui en a déjà une est refusée) et `link` / `unlink` ne modifient aucun texte (relier à un élément déjà lié demande `confirm`).
+- **Chaque écriture est réversible** : sauvegarde complète avant écriture (`backups\…-api`), écriture tout ou rien, ligne de
+  journal, `base_revision` pour refuser une écriture sur des données qui ont changé, verrou d'écriture court contre les
+  accès simultanés (y compris la fenêtre).
+- **Dossiers** : contrôlés ici puis par SeaV (`allow_dirs`) ; liens et `..` suivis avant de comparer. Sans dossier, les
+  fichiers ne quittent pas l'espace de travail (`output\`, `import\`).
+- **Lecture seule** : `seav.read_only` ne laisse que `seav_status`, `seav_search` et `seav_validate`. Les assistants ne
+  peuvent ni changer les permissions, ni régler photo ou bannière image, ni exécuter une commande.
+- **Limite** : SeaV n'a pas (encore) d'interrupteur « Assistants IA » dans ses réglages comme JellyTimer : l'accès se
+  coupe côté ReefKit Tools (`connectors disable seav`).
+
 ## Limites connues
 
 - `confirm=true` est donné par l'assistant : comme pour OctoTap et Claminder, rien ne prouve qu'il vous a demandé.

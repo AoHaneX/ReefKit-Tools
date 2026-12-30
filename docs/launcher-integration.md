@@ -62,6 +62,14 @@ L'interface assistant est dans l'application (`SardiPing.exe --api`) ; ReefKit T
 consommation par programme, la liste et le redémarrage des cartes demandent une version plus récente : sur une 1.0.0, ces
 trois outils répondent « Update SardiPing » (`unavailable`), les autres fonctionnent. Aucun changement du launcher.
 
+## SeaV
+
+L'interface assistant existe depuis SeaV 0.2.0 (publié en accès caché : une application cachée du launcher, débloquée par un code) ; ReefKit Tools reconnaît sa présence au fichier
+`_internal\seav\assets\agent.json` (`{"api": 1, "version": "…"}`) sans lancer l'application. Identifiant du launcher :
+`seav` (clé `installs.seav.executable` de `state.json`), AppId Inno Setup `{4FE72B6D-DCC5-4334-8BC4-1BF720CD1821}`.
+Le launcher n'a rien à changer. Tant que SeaV n'est pas public, le connecteur n'est listé que sur un PC qui l'a ; à la
+publication, retirer `unlisted_until_found` du connecteur et ajouter une ligne d'aide au groupe `seav` de la CLI.
+
 ## Manta Layers
 
 Le serveur MCP de Manta Layers est livré **dans le dossier de l'application** (`mcp\mantalayers-mcp.exe`) à partir de la
