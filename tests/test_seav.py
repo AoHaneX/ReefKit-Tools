@@ -84,14 +84,14 @@ def test_a_development_command_is_probed_by_the_status():
 # ------------------------------------------------------------------------------------------------ the tools
 
 
-def test_eleven_tools_and_only_the_reading_ones_are_read():
+def test_twelve_tools_and_only_the_reading_ones_are_read():
     async def scenario():
         hub = Hub(CONFIG)
         await hub.refresh()
         return {s.name: s.permission for s in hub.exposed_tools() if s.name.startswith("seav_")}
 
     tools = run(scenario())
-    assert len(tools) == 11 and {n for n, p in tools.items() if p == "read"} == READ_TOOLS
+    assert len(tools) == 12 and {n for n, p in tools.items() if p == "read"} == READ_TOOLS
 
 
 @pytest.mark.parametrize(
@@ -152,6 +152,15 @@ def test_eleven_tools_and_only_the_reading_ones_are_read():
                               "priority": "readability", "lock": ["theme", "pages"], "offer": "Python",
                               "max_iterations": 5, "preserve_theme": True, "preserve_content": False, "apply": False,
                               "compact": True}),
+        ("seav_document", {"action": "suggest", "cv": "a", "offer": "Java", "confirmed_only": False,
+                           "include_pending": True, "draft_mode": True}, "document.suggest",
+         {"cv": "a", "offer": "Java", "confirmed_only": False, "include_pending": True, "draft_mode": True}),
+        ("seav_document", {"action": "improve", "cv": "a", "include_pending": True, "min_font_pt": 8.5,
+                           "max_font_pt": 10.5, "apply": False}, "document.improve",
+         {"cv": "a", "include_pending": True, "min_font_pt": 8.5, "max_font_pt": 10.5, "apply": False}),
+        ("seav_appearance", {"action": "fix_contrast", "cv": "a", "apply": True}, "appearance.fix_contrast",
+         {"cv": "a", "apply": True}),
+        ("seav_appearance", {"action": "fix_contrast", "cv": "a"}, "appearance.fix_contrast", {"cv": "a"}),
         ("seav_document", {"action": "restore", "cv": "a", "list_backups": True}, "document.restore",
          {"cv": "a", "list_backups": True}),
         ("seav_document", {"action": "verify", "cv": "a", "formats": ["ats"]}, "document.verify",
@@ -249,6 +258,37 @@ def test_eleven_tools_and_only_the_reading_ones_are_read():
         ("seav_themes", {"action": "apply", "theme": "bubble", "cvs": ["a", "b"]}, "theme.apply",
          {"theme": "bubble", "cvs": ["a", "b"]}),
         ("seav_themes", {"action": "export", "theme": "bubble"}, "theme.export", {"theme": "bubble"}),
+        ("seav_status", {"action": "preferences", "compact": True}, "prefs.get", {"compact": True}),
+        ("seav_profile", {"action": "set_preferences", "preferences": {"target_fill": 88}, "base_revision": "abc"},
+         "prefs.set", {"preferences": {"target_fill": 88}, "base_revision": "abc"}),
+        ("seav_profile", {"action": "set_preferences", "reset": True}, "prefs.set", {"reset": True}),
+        ("seav_search", {"action": "index", "depth": 1, "since_revision": "abc", "kinds": ["experience"]},
+         "library.index", {"depth": 1, "since_revision": "abc", "kinds": ["experience"]}),
+        ("seav_search", {"action": "review", "limit": 5, "offset": 5}, "items.review", {"limit": 5, "offset": 5}),
+        ("seav_items", {"action": "add", "entries": [{"kind": "interet", "fields": {"texte": "Voile"}}],
+                        "trust": "dit_a_l_ia", "validation_mode": "assisted"}, "items.add",
+         {"entries": [{"kind": "interet", "fields": {"texte": "Voile"}}], "trust": "dit_a_l_ia",
+          "validation_mode": "assisted"}),
+        ("seav_items", {"action": "confirm", "source": "CV", "trust": "document", "kinds": ["mission"]},
+         "items.confirm", {"source": "CV", "trust": "document", "kinds": ["mission"]}),
+        ("seav_items", {"action": "confirm", "lot": "lot-20261231-abc123", "confirm": True}, "items.confirm",
+         {"lot": "lot-20261231-abc123", "confirm": True}),
+        ("seav_items", {"action": "undo", "lot": "val-20261231-abc123"}, "items.undo", {"lot": "val-20261231-abc123"}),
+        ("seav_items", {"action": "resolve", "id": "e1", "keep": "imported", "field": "periode", "confirm": True},
+         "items.resolve", {"id": "e1", "keep": "imported", "field": "periode", "confirm": True}),
+        ("seav_items", {"action": "reassess", "sources": [{"name": "cv.md", "markdown": "Rust"}],
+                        "as_trust": "document", "origin": "import"}, "items.reassess",
+         {"sources": [{"name": "cv.md", "markdown": "Rust"}], "as_trust": "document", "origin": "import"}),
+        ("seav_import", {"action": "apply", "data": {"nom": "C"}, "validation_mode": "automatic", "trust": "cv_fourni",
+                         "uncertain": ["Chef de projet"], "detect_conflicts": True}, "import.apply",
+         {"data": {"nom": "C"}, "validation_mode": "automatic", "trust": "cv_fourni", "uncertain": ["Chef de projet"],
+          "detect_conflicts": True}),
+        ("seav_generate", {"action": "plan", "offer": "Développeur FastAPI", "explain": True, "strategy": "targeted"},
+         "document.plan", {"offer": "Développeur FastAPI", "explain": True, "strategy": "targeted"}),
+        ("seav_generate", {"action": "generate", "job_title": "Dev Python", "theme": "bubble", "max_pages": 2,
+                           "optimize_layout": False, "base_revision": "abc", "compact": True}, "document.generate",
+         {"job_title": "Dev Python", "theme": "bubble", "max_pages": 2, "optimize_layout": False,
+          "base_revision": "abc", "compact": True}),
     ],
 )  # fmt: skip
 def test_grouped_tools_reach_seav_with_the_right_operation(tool, arguments, op, sent):
@@ -305,6 +345,10 @@ def test_grouped_tools_reach_seav_with_the_right_operation(tool, arguments, op, 
         ("seav_document", {"action": "diagnose", "all": True, "detail": "everything"}),
         ("seav_document", {"action": "improve", "cv": "a", "lock": ["font"]}),  # not a lock
         ("seav_document", {"action": "improve", "cv": "a", "max_iterations": 9}),
+        ("seav_document", {"action": "improve", "cv": "a", "min_font_pt": 4}),  # under the smallest size SeaV allows
+        ("seav_document", {"action": "improve", "cv": "a", "max_font_pt": 20}),
+        ("seav_document", {"action": "diagnose", "cv": "a", "include_pending": True}),  # suggest and improve only
+        ("seav_appearance", {"action": "get", "cv": "a", "apply": True}),  # a parameter of fix_contrast
         ("seav_document", {"action": "improve", "cv": "a", "mode": "rewrite"}),  # rewording is a separate choice
         ("seav_document", {"action": "improve", "cv": "a", "with_cv": "b"}),  # a parameter of compare
         ("seav_document", {"action": "restore", "backup": "last"}),  # which CV?
@@ -340,6 +384,21 @@ def test_grouped_tools_reach_seav_with_the_right_operation(tool, arguments, op, 
         ("seav_export", {"action": "pdf", "cv": "a", "cvs": ["b"]}),
         ("seav_export", {"action": "restore"}),
         ("seav_export", {"action": "data_package"}),  # no destination
+        ("seav_generate", {"action": "generate"}),  # for which job?
+        ("seav_generate", {"action": "plan", "offer": "x", "strategy": "random"}),
+        ("seav_generate", {"action": "plan", "offer": "x", "allow_content_enrichment": True}),  # generate only
+        ("seav_generate", {"action": "generate", "offer": "x", "target_fill": 20}),
+        ("seav_items", {"action": "confirm"}),  # nothing named
+        ("seav_items", {"action": "confirm", "trust": "certain"}),  # not a level
+        ("seav_items", {"action": "undo"}),  # which lot?
+        ("seav_items", {"action": "resolve", "id": "e1"}),  # which value stays?
+        ("seav_items", {"action": "reassess", "sources": [{"name": "x"}]}),  # a document is text or a file
+        ("seav_items", {"action": "reassess", "sources": [{"markdown": "x", "path": "y"}]}),
+        ("seav_items", {"action": "delete", "ids": ["a"], "lot": "lot-1"}),  # a parameter of the group actions
+        ("seav_import", {"action": "apply", "data": {}, "validation_mode": "lax"}),
+        ("seav_import", {"action": "template", "trust": "document"}),
+        ("seav_search", {"action": "index", "depth": 3}),
+        ("seav_profile", {"action": "get", "preferences": {}}),  # a parameter of set_preferences
     ],
 )
 def test_invalid_arguments_are_refused_before_seav(tool, arguments):
@@ -435,6 +494,19 @@ def test_files_and_folders_must_be_in_an_allowed_folder_and_are_sent_as_allow_di
         ("seav_library", {"action": "export", "dest_dir": str(tmp_path)}),
     ):
         refused(config, tool, arguments, "permission_denied")
+    sent = call(
+        config,
+        "seav_items",
+        {"action": "reassess", "sources": [{"name": "cv", "path": str(cvs / "cv.md")}, {"markdown": "Rust"}]},
+    )
+    assert sent["args"]["sources"][0]["path"] == str((cvs / "cv.md").resolve())
+    assert sent["allow_dirs"] == [str(cvs.resolve())]  # the documents of a re-evaluation follow the same rule
+    refused(
+        config,
+        "seav_items",
+        {"action": "reassess", "sources": [{"path": str(other / "cv.md")}]},
+        "permission_denied",
+    )
     refused(config, "seav_import", {"action": "apply", "path": "cv.md"}, "invalid_input")  # relative
     one_off = CallContext(extra_dirs=(str(other),))  # `--allow-dir`, given by a human on the command line
     assert call(config, "seav_import", {"action": "preview", "path": str(other / "cv.md")}, one_off)["args"]["path"]
@@ -469,11 +541,26 @@ def test_the_mcp_server_offers_the_tools_and_forwards_the_policy(tmp_path):
     async def scenario():
         async with Client(server_params(tmp_path)) as client:
             tools = {t.name: t for t in (await client.list_tools()).tools if t.name.startswith("seav_")}
-            assert len(tools) == 11 and all(len(t.description) <= 3000 for t in tools.values())
+            assert len(tools) == 12 and all(len(t.description) <= 3000 for t in tools.values())
             assert {n for n, t in tools.items() if t.annotations.read_only_hint} == READ_TOOLS
             assert (
                 "never invent" in tools["seav_items"].description and "confirm=true" in tools["seav_items"].description
             )
+            assert "seav_generate" in client.instructions and "Never invent" in client.instructions
+            guides = {r.uri: r for r in (await client.list_resources()).resources}
+            assert set(guides) == {f"seav://guide/{n}" for n in ("generate-cv", "confidence", "saving-calls")}
+            text = (await client.read_resource("seav://guide/generate-cv")).contents[0].text
+            assert "seav_generate" in text and "missing_skills" in text
+            prompts = {p.name: p for p in (await client.list_prompts()).prompts}
+            assert set(prompts) == {"seav_generate_cv", "seav_import_my_cv", "seav_review_pending"}
+            made = await client.get_prompt("seav_generate_cv", {"offer": "Dev Python {x}", "theme": "bubble"})
+            assert (
+                "Dev Python {x}" in made.messages[0].content.text and "(theme: bubble)" in made.messages[0].content.text
+            )
+            with pytest.raises(Exception, match="offer"):
+                await client.get_prompt("seav_generate_cv", {})
+            with pytest.raises(Exception, match="Unknown resource"):
+                await client.read_resource("seav://guide/other")
             status = await client.call_tool("reefkit_status", {})
             assert status.structured_content["connectors"]["seav"] == "available"
             started = await client.call_tool("seav_validate", {"action": "final", "cv": "offre"})

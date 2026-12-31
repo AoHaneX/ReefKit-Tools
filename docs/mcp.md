@@ -88,7 +88,7 @@ configuration de ReefKit Tools. Avec le launcher, le chemin permanent est `%LOCA
 
 | Client | Statut | Configuration |
 | --- | --- | --- |
-| SDK Python MCP 2.4.0 | **testé** : sessions stdio réelles (mode « handshake » et mode moderne), serveur Python et exécutable | `Client(StdioServerParameters(command="reefkit-tools.exe", args=["mcp"]))` |
+| SDK Python MCP 2.4.1 | **testé** : sessions stdio réelles (mode « handshake » et mode moderne), serveur Python et exécutable | `Client(StdioServerParameters(command="reefkit-tools.exe", args=["mcp"]))` |
 | Claude Code 2.1.353 | **connexion testée** : `claude mcp list` affiche « ✔ Connected » avec le chemin permanent du launcher ; **appel d'un outil par le modèle non testé** (le processus imbriqué n'avait pas de session valide) | `claude mcp add --transport stdio --scope user reefkit -- "C:\…\reefkit-tools.exe" mcp` |
 | Codex CLI 0.167 | **testé de bout en bout** (21 décembre 2026) : un modèle a appelé `shrimpit_compress_images` via `reefkit` et produit un WebP (1 172 476 → 21 928 octets). En mode non interactif l'appel exige l'approbation de l'outil ; il a réussi avec `-c 'mcp_servers.reefkit.default_tools_approval_mode="approve"'` pour cette exécution seule | `codex mcp add reefkit -- "C:\…\reefkit-tools.exe" mcp`, ou `[mcp_servers.reefkit]` avec `command` et `args = ['mcp']` dans `config.toml` ; augmenter `tool_timeout_sec` pour les gros lots |
 | Claude Desktop | **configuré, non testé en session** : l'entrée a été ajoutée sans toucher aux autres serveurs, mais l'application doit être redémarrée pour la lire | dans `claude_desktop_config.json`, objet `mcpServers` : `"reefkit": {"command": "C:\\…\\reefkit-tools.exe", "args": ["mcp"]}` |

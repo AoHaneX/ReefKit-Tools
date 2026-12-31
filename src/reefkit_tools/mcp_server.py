@@ -7,10 +7,12 @@ import logging
 from typing import Any
 
 import mcp_types as types
+from mcp import MCPError
 from mcp.server.lowlevel.server import NotificationOptions, Server
 from mcp.server.stdio import stdio_server
 
 import reefkit_tools
+from reefkit_tools.connectors import seav_guide
 from reefkit_tools.core.errors import ToolsError
 from reefkit_tools.core.registry import Hub
 from reefkit_tools.core.results import WithImages
@@ -68,13 +70,66 @@ def build_server(hub: Hub) -> Server:
     def input_schema(name: str) -> dict[str, Any] | None:
         return next((s.input_schema() for s in hub.exposed_tools() if s.name == name), None)
 
+    def seav_exposed() -> bool:
+        return any(spec.name.startswith("seav_") for spec in hub.exposed_tools())
+
+    async def list_resources(ctx: Any, params: Any) -> types.ListResourcesResult:
+        guides = seav_guide.RESOURCES if seav_exposed() else {}
+        return types.ListResourcesResult(
+            resources=[
+                types.Resource(uri=uri, name=uri.rsplit("/", 1)[-1], title=title, mime_type="text/markdown")
+                for uri, (title, _text) in guides.items()
+            ]
+        )
+
+    async def read_resource(ctx: Any, params: types.ReadResourceRequestParams) -> types.ReadResourceResult:
+        uri = str(params.uri)
+        if not seav_exposed() or uri not in seav_guide.RESOURCES:
+            raise MCPError(types.INVALID_PARAMS, f"Unknown resource: {uri}")
+        return types.ReadResourceResult(
+            contents=[types.TextResourceContents(uri=uri, mime_type="text/markdown", text=seav_guide.RESOURCES[uri][1])]
+        )
+
+    async def list_prompts(ctx: Any, params: Any) -> types.ListPromptsResult:
+        guides = seav_guide.PROMPTS if seav_exposed() else {}
+        return types.ListPromptsResult(
+            prompts=[
+                types.Prompt(
+                    name=name,
+                    title=title,
+                    description=description,
+                    arguments=[
+                        types.PromptArgument(name=arg, description=text, required=required)
+                        for arg, text, required in declared
+                    ],
+                )
+                for name, (title, description, declared, _template) in guides.items()
+            ]
+        )
+
+    async def get_prompt(ctx: Any, params: types.GetPromptRequestParams) -> types.GetPromptResult:
+        if not seav_exposed() or params.name not in seav_guide.PROMPTS:
+            raise MCPError(types.INVALID_PARAMS, f"Unknown prompt: {params.name}")
+        try:
+            text = seav_guide.prompt_text(params.name, params.arguments)
+        except ValueError as error:
+            raise MCPError(types.INVALID_PARAMS, str(error)) from None
+        return types.GetPromptResult(
+            description=seav_guide.PROMPTS[params.name][1],
+            messages=[types.PromptMessage(role="user", content=types.TextContent(type="text", text=text))],
+        )
+
     return Server(
         "reefkit-tools",
         version=reefkit_tools.__version__,
         title="ReefKit Tools",
-        instructions=INSTRUCTIONS,
+        instructions=INSTRUCTIONS + (seav_guide.INSTRUCTIONS if seav_exposed() else ""),
         on_list_tools=list_tools,
         on_call_tool=call_tool,
+        on_list_resources=list_resources,
+        on_read_resource=read_resource,
+        on_list_prompts=list_prompts,
+        on_get_prompt=get_prompt,
         get_tool_input_schema=input_schema,
     )
 
