@@ -39,7 +39,8 @@ def test_doctor_with_no_application_installed(capsys):
     assert code == 0 and report["config"]["valid"] is True and report["version"] == __version__
     assert {c["id"]: c["state"] for c in report["connectors"]} == {
         "shrimpit": "not_installed", "octotap": "available", "coralpick": "not_installed",
-        "mantalayers": "not_installed", "sardiping": "not_installed"}  # fmt: skip
+        "mantalayers": "not_installed", "sardiping": "not_installed",
+        "jellytimer": "not_installed"}  # fmt: skip
 
 
 def test_doctor_reports_a_broken_config_with_exit_code_0_but_clear_state(capsys):

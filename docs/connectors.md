@@ -99,6 +99,64 @@ fois ; le délai du connecteur (120 s) les couvre.
 disparaissent et un SardiPing fermé n'est pas démarré), `timeout_s` (120), `start_app` (vrai), `command` (développement).
 Aucun dossier : aucun outil ne lit ni n'écrit de fichier.
 
+## JellyTimer
+
+**Demande à JellyTimer** (`JellyTimer.exe --api requête.json réponse.json`) : ReefKit Tools ne contient ni horloge ni
+minuteur, il pilote **l'application qui tourne** (une seule horloge : les fenêtres réduites et l'assistant voient la même
+chose). JellyTimer 1.0.0 ou plus (`>=1.0,<2`), lu dans `_internal\jellytimer\assets\agent.json` à côté de l'exécutable : une
+version plus ancienne n'est **jamais lancée**, elle apparaît `incompatible`.
+
+**Détection** : réglage `jellytimer.command` (développement : `["<python>", "-m", "jellytimer"]`, sondé par `app.status`,
+sans démarrer l'application) ; sinon `JellyTimer.exe` de l'installation enregistrée par le launcher (clé `jellytimer`) ou par
+son installeur (AppId `{6CBE0493-0B43-4F21-8BD2-0EA1B35FBF4D}`), sinon dans le `PATH`. `doctor --deep` appelle `app.status`
+(il ne démarre pas JellyTimer) et indique s'il tourne.
+
+| Situation | Effet d'une demande |
+| --- | --- |
+| JellyTimer ouvert (fenêtre, zone de notification ou réduit) | la demande passe par son canal local (réservé au même utilisateur Windows) : l'application agit ; ses fenêtres réduites s'ouvrent comme à la main, sans afficher la fenêtre principale |
+| JellyTimer fermé, `jellytimer.start_app` vrai (défaut), connecteur pas en lecture seule | il est démarré en arrière-plan, **hors du processus de l'assistant** : fermer la connexion n'arrête ni minuteur ni alarme ; la réponse porte `app_started: true` |
+| JellyTimer fermé, démarrage interdit (`start_app` faux ou lecture seule) | erreur `unavailable` : JellyTimer n'est pas lancé |
+| Horloge de l'application arrêtée | démarrer quoi que ce soit est refusé (`engine_unavailable`) : rien n'est annoncé « lancé » sans moteur capable de sonner |
+| Aucun moteur audio sur le PC | le démarrage réussit avec `warnings` : la sonnerie n'affichera qu'une notification |
+| « Assistants IA » décoché dans les Réglages de JellyTimer | `permission_denied` (case cochée par défaut ; elle n'est pas modifiable par un assistant) |
+
+**Outils** (12, regroupés : un outil par domaine, un paramètre `action` ; chaque action n'accepte que ses paramètres et la
+description de l'outil les liste) :
+
+| Outil | Actions ou rôle | Écriture |
+| --- | --- | --- |
+| `jellytimer_status` | JellyTimer tourne-t-il, horloge, audio, minuteurs, chronomètre, sessions, sonneries, prochaines alarmes, réglages ; **ne démarre jamais** l'application | non |
+| `jellytimer_list` | `kind` : minuteurs, alarmes, prochaines occurrences, sonneries en cours, sessions, programmes, sons (avec leurs usages), historique, chronomètre ; `id` pour le détail ; filtres, `limit`/`offset` | non |
+| `jellytimer_stats` | temps de concentration par jour et par programme, comparaison de deux périodes | non |
+| `jellytimer_timer` | create, start, resume, restart, pause, stop, reset, add_time, update, delete, popup | oui |
+| `jellytimer_alarm` | create, create_many (tout ou rien, 50 au plus), update, duplicate, enable, disable, delete | oui |
+| `jellytimer_stopwatch` | start, resume, pause, stop, reset, lap, delete_lap, popup | oui |
+| `jellytimer_session` | start_pomodoro, start_nap, start_program (profil enregistré ou programme **temporaire**, jamais ajouté à la bibliothèque), pause, resume, next, stop, popup | oui |
+| `jellytimer_program` | create, update, duplicate, favorite, delete | oui |
+| `jellytimer_sound` | import (dossier autorisé), update (nom, catégorie, gain, début et fin), set_default, preview, stop_preview, delete | oui |
+| `jellytimer_ring` | stop (une ou toutes), snooze | oui |
+| `jellytimer_settings` | volume, son par défaut, report, précision, ajouts rapides, fenêtres et notifications ; **jamais** l'accès des assistants, le démarrage automatique ni les raccourcis | oui |
+| `jellytimer_export` | historique (CSV, JSON) ou tours du chronomètre dans un fichier d'un dossier autorisé | oui |
+
+**Politique de confirmation** (écrite dans les descriptions, pour que l'assistant la suive) : aucune confirmation pour
+démarrer, suspendre, reprendre, arrêter ou modifier un minuteur, le chronomètre, une sieste, un Pomodoro, une sonnerie, ni
+pour créer ou modifier une alarme ou un programme quand la demande est explicite. Une **suppression** (minuteur, alarmes,
+programme, son) répond d'abord `needs_confirmation` avec un aperçu et **ne change rien** : l'assistant demande une fois,
+sauf si l'utilisateur l'a déjà accordé (« je valide », « fais-le directement »), puis rappelle avec `confirm=true`, sans
+redemander. Un nom qui correspond à plusieurs éléments (`ambiguous`, avec les candidats) ou un son inconnu (`not_found`, avec
+les sons existants) se règlent en demandant à l'utilisateur. Ces règles ne contournent ni `read_only` ni les dossiers autorisés.
+
+**Fenêtres réduites** : démarrer ouvre la fenêtre réduite native de JellyTimer (`show_popup=false` la garde fermée) ; les
+actions faites depuis la fenêtre ou depuis l'assistant se reflètent des deux côtés. Un minuteur suspendu puis repris ne
+rouvre pas de force une fenêtre fermée à la main.
+
+**Fichiers** : un son à importer et un fichier d'export doivent être dans un dossier autorisé (`config add-dir`, les mêmes
+que pour les autres applications). Les exports sont **écrits ici** (extension `.csv`, `.json` ou `.txt` selon le format) :
+un fichier existant n'est remplacé qu'avec `confirm=true`. Aucune musique n'est jamais téléchargée.
+
+**Réglages** (`jellytimer.*`) : `enabled`, `read_only` (faux par défaut), `timeout_s` (60), `start_app` (vrai), `command`
+(développement). En lecture seule, les outils d'écriture disparaissent et un JellyTimer fermé n'est pas démarré.
+
 ## SeaV
 
 **Demande à SeaV** (`SeaV.exe --api requête.json réponse.json`) : ReefKit Tools ne contient aucune logique de CV. SeaV

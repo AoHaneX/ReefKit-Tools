@@ -62,6 +62,13 @@ L'interface assistant est dans l'application (`SardiPing.exe --api`) ; ReefKit T
 consommation par programme, la liste et le redémarrage des cartes demandent une version plus récente : sur une 1.0.0, ces
 trois outils répondent « Update SardiPing » (`unavailable`), les autres fonctionnent. Aucun changement du launcher.
 
+## JellyTimer
+
+L'interface assistant existe depuis JellyTimer 1.0.0 ; ReefKit Tools reconnaît sa présence au fichier
+`_internal\jellytimer\assets\agent.json` (`{"api": 1, "version": "…"}`) sans lancer l'application. Identifiant du launcher :
+`jellytimer` (clé `installs.jellytimer.executable` de `state.json`), AppId Inno Setup `{6CBE0493-0B43-4F21-8BD2-0EA1B35FBF4D}`.
+Le launcher n'a rien à changer : il installe l'archive ou l'installateur tel quel ; `reefkit-tools connectors refresh` détecte la version installée.
+
 ## SeaV
 
 L'interface assistant existe depuis SeaV 0.2.0 (publié en accès caché : une application cachée du launcher, débloquée par un code) ; ReefKit Tools reconnaît sa présence au fichier

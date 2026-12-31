@@ -122,6 +122,7 @@ def build_parser() -> argparse.ArgumentParser:
     _coralpick(top, leaf)
     _mantalayers(top, leaf)
     _sardiping(top, leaf)
+    _jellytimer(top, leaf)
     _seav(top, leaf)
     return parser
 
@@ -403,10 +404,70 @@ def _pairs(items: list[str]) -> dict[str, Any]:
     return found
 
 
+def _jellytimer(top: Any, leaf: Callable) -> None:
+    from reefkit_tools.connectors.jellytimer import GROUPED
+
+    group = top.add_parser("jellytimer", help="minuteurs, chronomètre, alarmes, sessions et sons de JellyTimer")
+    sub = group.add_subparsers(dest="sub", metavar="action", required=True)
+    cid = "jellytimer"
+
+    def build(tool: str, ns: argparse.Namespace, **fixed: Any) -> tuple[str, dict[str, Any], str | None]:
+        arguments: dict[str, Any] = {k: v for k, v in fixed.items() if v is not None}
+        if getattr(ns, "args", None):
+            try:
+                arguments.update(json.loads(ns.args))
+            except (ValueError, TypeError) as error:
+                raise ToolsError("invalid_input", f"--args n'est pas un objet JSON : {error}") from error
+        arguments.update(_pairs(getattr(ns, "set", [])))
+        _put(arguments, ns, "id", "confirm")
+        for path in ("path", "output_path"):
+            if path in arguments:
+                arguments[path] = _abs([arguments[path]])[0]
+        return tool, arguments, cid
+
+    def common(p: argparse.ArgumentParser) -> argparse.ArgumentParser:
+        p.add_argument(
+            "--set", "-s", action="append", default=[], metavar="CLÉ=VALEUR", help="paramètre de l'outil (répétable)"
+        )
+        p.add_argument("--args", help="paramètres en JSON")
+        p.add_argument(
+            "--allow-dir", action="append", default=[], help="dossier autorisé pour cette commande seulement"
+        )
+        return p
+
+    leaf(sub, "status", "état de JellyTimer (ne le démarre pas)", lambda ns: ("jellytimer_status", {}, cid))
+    q = common(leaf(sub, "list", "liste ou détaille minuteurs, alarmes, sessions, programmes, sons, historique",
+                    lambda ns: build("jellytimer_list", ns, kind=ns.kind, limit=ns.limit, offset=ns.offset)))  # fmt: skip
+    q.add_argument("kind", choices=["timers", "alarms", "occurrences", "rings", "sessions", "programs", "sounds", "history", "stopwatch"])  # fmt: skip
+    q.add_argument("--id", help="détail d'un élément")
+    q.add_argument("--limit", type=int)
+    q.add_argument("--offset", type=int)
+    q = common(leaf(sub, "stats", "temps de concentration et comparaison de périodes",
+                    lambda ns: build("jellytimer_stats", ns, days=ns.days, compare=ns.compare or None)))  # fmt: skip
+    q.add_argument("--days", type=int)
+    q.add_argument("--compare", action="store_true")
+    q = common(leaf(sub, "settings", "volume, son par défaut, fenêtres et notifications",
+                    lambda ns: build("jellytimer_settings", ns)))  # fmt: skip
+    q = common(leaf(sub, "export", "écrit l'historique ou les tours du chronomètre dans un fichier",
+                    lambda ns: build("jellytimer_export", ns, source=ns.source, format=ns.format,
+                                     output_path=ns.output)))  # fmt: skip
+    q.add_argument("source", choices=["history", "stopwatch"])
+    q.add_argument("--format", choices=["csv", "json", "text"])
+    q.add_argument("-o", "--output", help="fichier à écrire (.csv, .json ou .txt)")
+    q.add_argument("--confirm", "--yes", action="store_true", default=None, help="remplace un fichier existant")
+    for name, params in GROUPED.items():
+        q = common(leaf(sub, name, f"{name} : {', '.join(params.RULES)}",
+                        lambda ns, name=name: build(f"jellytimer_{name}", ns, action=ns.verb)))  # fmt: skip
+        q.add_argument("verb", metavar="action", choices=list(params.RULES))
+        q.add_argument("--id", help="identifiant ou nom")
+        q.add_argument("--confirm", "--yes", action="store_true", default=None,
+                       help="suppression : vous avez donné votre accord")  # fmt: skip
+
+
 def _seav(top: Any, leaf: Callable) -> None:
     from reefkit_tools.connectors.seav import GROUPED
 
-    group = top.add_parser("seav")  # no help=: not advertised until SeaV is published
+    group = top.add_parser("seav")  # no help=: SeaV is a hidden application, not advertised
     sub = group.add_subparsers(dest="sub", metavar="outil", required=True)
     cid = "seav"
 

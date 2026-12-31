@@ -8,6 +8,12 @@
   des cartes** (`sardiping_*`, 17 outils) ; commande `reefkit-tools sardiping`. SardiPing est démarré en arrière-plan par
   une demande s'il est fermé (`sardiping.start_app`), jamais par `sardiping_status`.
 
+- Connecteur JellyTimer (1.0.0 ou plus) : 12 outils groupés `jellytimer_*` pour piloter l'application qui tourne —
+  minuteurs, alarmes, chronomètre, Pomodoro, siestes, programmes, bibliothèque de sons, historique, statistiques,
+  réglages, export. Les fenêtres réduites s'ouvrent comme à la main. Une application fermée est démarrée en arrière-plan
+  si `jellytimer.start_app` le permet (vrai par défaut, jamais en lecture seule) et survit à la déconnexion de
+  l'assistant. Suppressions : aperçu puis `confirm=true`. Commande `reefkit-tools jellytimer`.
+
 - Connecteur SeaV (0.2 ou plus ; publié en accès caché, donc seulement listé sur un PC qui l'a) : 12 outils groupés `seav_*`
   pour piloter le créateur de CV de bout en bout — état, profil, bibliothèques multilingues, éléments, import de données
   professionnelles, CV et reformulations par CV, apparence, thèmes, contrôles, PDF et sauvegardes. Rien d'existant n'est

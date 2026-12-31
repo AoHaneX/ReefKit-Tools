@@ -98,6 +98,33 @@ reefkit-tools sardiping restart-result               # running, puis ok / down /
 arrière-plan s'il est fermé (`sardiping.start_app`, vrai par défaut ; jamais en lecture seule) ; `result`, `cancel` et
 `restart-result` ne le démarrent pas. Le délai par défaut est 120 s (`sardiping.timeout_s`).
 
+## JellyTimer
+
+Même logique que le serveur MCP (`Hub.call_tool`) : un groupe par outil, `action` en premier argument, les paramètres de l'action
+en `--set CLÉ=VALEUR` (valeur JSON ou texte, répétable) ou `--args '{...}'`. Un JellyTimer fermé est démarré en arrière-plan
+(sauf `jellytimer.start_app` faux ou lecture seule).
+
+```powershell
+reefkit-tools jellytimer status                                      # ne démarre pas JellyTimer
+reefkit-tools jellytimer timer create --set seconds=300 --set name="Thé"
+reefkit-tools jellytimer timer pause --id "Thé"
+reefkit-tools jellytimer timer delete --id "Thé" [--confirm]          # sans --confirm : aperçu, rien n'est supprimé
+reefkit-tools jellytimer alarm create --set time=07:30 --set 'days=["lundi","mercredi"]' --set name="Réveil"
+reefkit-tools jellytimer session start_pomodoro --set focus_min=50 --set goal="thèse"
+reefkit-tools jellytimer session start_nap --set rest_min=20 --set margin_min=5
+reefkit-tools jellytimer stopwatch start
+reefkit-tools jellytimer sound import --set path="C:\Sons\ding.wav" --set name="Ding" [--allow-dir C:\Sons]
+reefkit-tools jellytimer list timers|alarms|occurrences|rings|sessions|programs|sounds|history|stopwatch [--id X] [--limit 20]
+reefkit-tools jellytimer list history --set status=completed --set since=2026-12-01
+reefkit-tools jellytimer stats --days 30 [--compare]
+reefkit-tools jellytimer export history --format csv -o C:\Docs\historique.csv [--confirm]
+reefkit-tools jellytimer settings --set master_volume=60
+reefkit-tools --dry-run jellytimer timer create --set seconds=60    # montre l'appel, ne l'envoie pas
+```
+
+Actions de chaque groupe : `reefkit-tools jellytimer <groupe> --help` (`timer`, `alarm`, `stopwatch`, `session`, `program`,
+`sound`, `ring`). `--confirm` n'est nécessaire que pour une suppression ou pour remplacer un fichier.
+
 ## SeaV
 
 Un groupe par outil MCP (`status`, `profile`, `library`, `search`, `items`, `import`, `document`, `appearance`, `validate`,
