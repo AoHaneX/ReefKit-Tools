@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## Non publié
+## 1.3.0 — 2026-12-31
 
 - Connecteur SardiPing (1.0.0 ou plus ; la consommation par programme, la liste des cartes et leur redémarrage
   demandent une version plus récente que la 1.0.0) : état de la connexion, débit utilisé, volume sur toute période, consommation par programme, latence,
