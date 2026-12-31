@@ -24,6 +24,8 @@ INSTRUCTIONS = (
     "Changes are proposed first and confirmed only with the user's explicit agreement: show the proposal or preview and "
     'wait for it, unless the user already gave it, for these very operations, in their request ("I pre-approve", '
     '"apply directly"). Never ask again for an agreement already given; never extend it to later requests. '
+    "A tool that says so in its description acts on an explicit request without asking (JellyTimer's timers, alarms "
+    "and sessions); only what it names, such as a deletion, waits for the user."
 )
 
 

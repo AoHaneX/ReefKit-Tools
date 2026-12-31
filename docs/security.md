@@ -96,6 +96,24 @@ OctoTap : lisez l'aperçu et les avertissements (cible « fenêtre active », ab
 parfois du texte saisi : l'activer revient à autoriser l'assistant à le lire. Pour « modifier », l'assistant enregistre une
 copie dans le dossier de ReefKit Tools, que vous importez vous-même.
 
+## JellyTimer : une horloge, des permissions, des suppressions
+
+- **Une seule horloge** : ReefKit Tools n'ouvre jamais la base de JellyTimer et ne mesure aucun temps. Il lance `JellyTimer.exe
+  --api` (processus court, liste d'arguments fixe, sans shell) qui parle au JellyTimer qui tourne par un canal local réservé
+  à l'utilisateur Windows courant. Rien ne sonne sans moteur qui tourne vraiment : sinon `engine_unavailable`.
+- **Démarrage** : un JellyTimer fermé est démarré seulement si `jellytimer.start_app` est vrai **et** que le connecteur n'est pas
+  en lecture seule ; jamais pour `jellytimer_status`. Il est démarré hors du processus de l'assistant (fils du shell
+  Windows) pour que la fin de la connexion ne l'arrête pas.
+- **Permissions** : outils de lecture et d'écriture séparés, écriture masquée en lecture seule ; la politique « sans
+  confirmation » des descriptions (démarrer, suspendre, modifier) ne contourne ni cela ni les dossiers autorisés. Les
+  assistants ne peuvent ni changer ces permissions, ni l'accès « Assistants IA » de JellyTimer, ni son démarrage automatique ni
+  ses raccourcis (liste blanche côté application).
+- **Dossiers** : un son à importer et un export sont vérifiés ici (`resolve_inside`, liens résolus) avant d'être transmis ou
+  écrits ; l'extension d'un export suit son format ; un fichier existant n'est remplacé qu'avec `confirm=true`.
+- **Suppressions** : minuteur, alarmes, programme et son répondent `needs_confirmation` (aperçu) et ne changent rien sans
+  `confirm=true`. Comme pour OctoTap et Claminder, c'est l'assistant qui le donne : rien ne prouve qu'il vous a demandé.
+- **Aucune exécution** : aucun outil ne lance une commande ni n'exécute de code ; aucune musique n'est téléchargée.
+
 ## SeaV : des données personnelles, jamais écrasées sans accord
 
 - **Un seul moteur** : ReefKit Tools ne lit ni n'écrit jamais l'espace de travail de SeaV. Il lance `SeaV.exe --api`

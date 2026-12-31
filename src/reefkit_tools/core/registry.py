@@ -23,6 +23,7 @@ def connector_classes() -> list[type[Connector]]:
     """The connectors this build ships. Static on purpose: nothing is ever loaded from a discovered folder."""
     from reefkit_tools.connectors.claminder import ClaminderConnector
     from reefkit_tools.connectors.coralpick import CoralpickConnector
+    from reefkit_tools.connectors.jellytimer import JellytimerConnector
     from reefkit_tools.connectors.mantalayers import MantalayersConnector
     from reefkit_tools.connectors.octotap import OctotapConnector
     from reefkit_tools.connectors.sardiping import SardipingConnector
@@ -36,6 +37,7 @@ def connector_classes() -> list[type[Connector]]:
         CoralpickConnector,
         MantalayersConnector,
         SardipingConnector,
+        JellytimerConnector,
         SeavConnector,
     ]
 

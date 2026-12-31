@@ -25,10 +25,14 @@ def test_without_any_application_reefkit_tools_still_works():
             "coralpick": "not_installed",
             "mantalayers": "not_installed",
             "sardiping": "not_installed",
+            "jellytimer": "not_installed",
         }
         names = hub.tool_names()
         assert names[:2] == ["reefkit_status", "reefkit_list_connectors"]
-        assert not any(n.startswith(("shrimpit", "claminder", "coralpick", "mantalayers", "sardiping")) for n in names)
+        assert not any(
+            n.startswith(("shrimpit", "claminder", "coralpick", "mantalayers", "sardiping", "jellytimer"))
+            for n in names
+        )
         assert (await hub.call_tool("reefkit_status", {}))["connectors"]["octotap"] == "available"
         with pytest.raises(ToolsError) as error:
             await hub.call_tool("shrimpit_info", {})

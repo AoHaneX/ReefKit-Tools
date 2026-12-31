@@ -81,6 +81,11 @@ class SardipingConfig(ConnectorConfig):
     start_app: bool = True  # may an assistant's request start SardiPing in the background when it is closed?
 
 
+class JellytimerConfig(ConnectorConfig):
+    command: list[str] | None = None  # explicit launch command (development); default: auto-detected JellyTimer.exe
+    start_app: bool = True  # may an assistant's request start JellyTimer in the background when it is closed?
+
+
 class SeavConfig(ConnectorConfig):
     timeout_s: float = Field(120, gt=0, le=3600)  # printing a PDF starts a headless browser engine
     command: list[str] | None = None  # explicit launch command (development); default: auto-detected SeaV.exe
@@ -93,6 +98,7 @@ class ConnectorsConfig(_Base):
     coralpick: CoralpickConfig = CoralpickConfig()
     mantalayers: MantalayersConfig = MantalayersConfig()
     sardiping: SardipingConfig = SardipingConfig()
+    jellytimer: JellytimerConfig = JellytimerConfig()
     seav: SeavConfig = SeavConfig()
 
     @model_validator(mode="after")
