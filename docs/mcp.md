@@ -23,6 +23,8 @@ proposés. Les noms sont préfixés par l'application.
 | `sardiping_test_result` `_restart_result` | avancement d'un test ou d'un redémarrage (identifiant, sinon le dernier) | non |
 | `sardiping_diagnose` `_speedtest` `_download` `_test_cancel` | diagnostic, test de débit ou téléchargement réel (utilisent des données, dans les limites choisies dans SardiPing), annulation de **son propre** test | oui |
 | `sardiping_restart` | redémarre les cartes réseau (`scope` ou `name`) : **coupe la connexion** ; refusé tant que l'utilisateur ne l'a pas autorisé dans SardiPing, et Windows demande son accord à l'écran | oui |
+| `seav_status` `_search` `_validate` | état des données de SeaV (à lire en premier), recherche et lecture de la bibliothèque, contrôle d'un CV ou des données | non |
+| `seav_profile` `_library` `_items` `_import` `_document` `_appearance` `_themes` `_export` | pilotent SeaV (un paramètre `action`) : profil, bibliothèques, éléments et sous-éléments, import de données, CV (composition d'un CV entier en un appel, choix élément par élément, diagnostic, amélioration autonome sur copie avec sauvegarde et restauration, vérification du vrai PDF) et reformulations, apparence, thèmes, PDF et sauvegardes ; `compact=true` raccourcit toute réponse ; **remplacer ou supprimer demande `confirm=true`**, ce qu'un assistant ajoute reste « à confirmer » | oui |
 | `claminder_context` | **à appeler en premier** : date, fuseau, étiquettes, mode d'écriture | non |
 | `claminder_search_tasks` `_get_tasks` `_get_day_plan` `_list_birthdays` `_list_checklists` `_list_trash` `_list_proposals` | consultation | non |
 | `claminder_propose_changes` | prépare un lot numéroté ; avec `preapproved=true` (accord déjà donné dans la demande), le crée et l'applique en un appel | oui |
@@ -86,7 +88,7 @@ configuration de ReefKit Tools. Avec le launcher, le chemin permanent est `%LOCA
 
 | Client | Statut | Configuration |
 | --- | --- | --- |
-| SDK Python MCP 2.4.0 | **testé** : sessions stdio réelles (mode « handshake » et mode moderne), serveur Python et exécutable | `Client(StdioServerParameters(command="reefkit-tools.exe", args=["mcp"]))` |
+| SDK Python MCP 2.4.1 | **testé** : sessions stdio réelles (mode « handshake » et mode moderne), serveur Python et exécutable | `Client(StdioServerParameters(command="reefkit-tools.exe", args=["mcp"]))` |
 | Claude Code 2.1.353 | **connexion testée** : `claude mcp list` affiche « ✔ Connected » avec le chemin permanent du launcher ; **appel d'un outil par le modèle non testé** (le processus imbriqué n'avait pas de session valide) | `claude mcp add --transport stdio --scope user reefkit -- "C:\…\reefkit-tools.exe" mcp` |
 | Codex CLI 0.167 | **testé de bout en bout** (21 décembre 2026) : un modèle a appelé `shrimpit_compress_images` via `reefkit` et produit un WebP (1 172 476 → 21 928 octets). En mode non interactif l'appel exige l'approbation de l'outil ; il a réussi avec `-c 'mcp_servers.reefkit.default_tools_approval_mode="approve"'` pour cette exécution seule | `codex mcp add reefkit -- "C:\…\reefkit-tools.exe" mcp`, ou `[mcp_servers.reefkit]` avec `command` et `args = ['mcp']` dans `config.toml` ; augmenter `tool_timeout_sec` pour les gros lots |
 | Claude Desktop | **configuré, non testé en session** : l'entrée a été ajoutée sans toucher aux autres serveurs, mais l'application doit être redémarrée pour la lire | dans `claude_desktop_config.json`, objet `mcpServers` : `"reefkit": {"command": "C:\\…\\reefkit-tools.exe", "args": ["mcp"]}` |

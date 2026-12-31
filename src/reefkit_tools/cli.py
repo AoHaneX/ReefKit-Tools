@@ -122,6 +122,7 @@ def build_parser() -> argparse.ArgumentParser:
     _coralpick(top, leaf)
     _mantalayers(top, leaf)
     _sardiping(top, leaf)
+    _seav(top, leaf)
     return parser
 
 
@@ -386,6 +387,55 @@ def _coralpick(top: Any, leaf: Callable) -> None:
     q.add_argument("-o", "--output", dest="output_path", help="fichier à écrire (sinon le texte est affiché)")
     confirm(q, "remplace un fichier existant")
     allow(q)
+
+
+def _pairs(items: list[str]) -> dict[str, Any]:
+    """``--set cle=valeur`` : la valeur est du JSON (300, true, ["lun"]) ou, à défaut, du texte."""
+    found: dict[str, Any] = {}
+    for item in items:
+        key, sep, raw = item.partition("=")
+        if not sep or not key:
+            raise ToolsError("invalid_input", f"--set attend CLÉ=VALEUR, reçu : {item}")
+        try:
+            found[key] = json.loads(raw)
+        except ValueError:
+            found[key] = raw
+    return found
+
+
+def _seav(top: Any, leaf: Callable) -> None:
+    from reefkit_tools.connectors.seav import GROUPED
+
+    group = top.add_parser("seav")  # no help=: not advertised until SeaV is published
+    sub = group.add_subparsers(dest="sub", metavar="outil", required=True)
+    cid = "seav"
+
+    def build(tool: str, ns: argparse.Namespace) -> tuple[str, dict[str, Any], str | None]:
+        arguments: dict[str, Any] = {"action": ns.verb}
+        if ns.args:
+            try:
+                arguments.update(json.loads(ns.args))
+            except (ValueError, TypeError) as error:
+                raise ToolsError("invalid_input", f"--args n'est pas un objet JSON : {error}") from error
+        arguments.update(_pairs(ns.set))
+        _put(arguments, ns, "cv", "library", "confirm")
+        for path in ("path", "dest_dir"):
+            if path in arguments:
+                arguments[path] = _abs([arguments[path]])[0]
+        return f"seav_{tool}", arguments, cid
+
+    for name, params in GROUPED.items():
+        q = leaf(sub, name, f"{name} : {', '.join(params.RULES)}", lambda ns, name=name: build(name, ns))
+        q.add_argument("verb", metavar="action", choices=list(params.RULES), nargs="?" if name == "status" else None,
+                       default="get" if name == "status" else None)  # fmt: skip
+        q.add_argument("--set", "-s", action="append", default=[], metavar="CLÉ=VALEUR", help="paramètre (répétable)")
+        q.add_argument("--args", help="paramètres en JSON")
+        q.add_argument("--cv", help="identifiant du CV")
+        q.add_argument("--library", help="code de la bibliothèque (fr, en…)")
+        q.add_argument("--confirm", "--yes", action="store_true", default=None, help="vous avez donné votre accord")
+        q.add_argument(
+            "--allow-dir", action="append", default=[], help="dossier autorisé pour cette commande seulement"
+        )
 
 
 def _sardiping(top: Any, leaf: Callable) -> None:

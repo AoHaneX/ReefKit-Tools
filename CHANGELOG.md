@@ -8,6 +8,25 @@
   des cartes** (`sardiping_*`, 17 outils) ; commande `reefkit-tools sardiping`. SardiPing est démarré en arrière-plan par
   une demande s'il est fermé (`sardiping.start_app`), jamais par `sardiping_status`.
 
+- Connecteur SeaV (0.2 ou plus ; publié en accès caché, donc seulement listé sur un PC qui l'a) : 12 outils groupés `seav_*`
+  pour piloter le créateur de CV de bout en bout — état, profil, bibliothèques multilingues, éléments, import de données
+  professionnelles, CV et reformulations par CV, apparence, thèmes, contrôles, PDF et sauvegardes. Rien d'existant n'est
+  remplacé sans `confirm=true`, ce qui est ajouté reste « à confirmer ». Seuls `seav_status`, `seav_search` et
+  `seav_validate` sont en lecture seule. Commande `seav`.
+  `seav_document` diagnostique et améliore un CV seul (`diagnose`, `suggest`, `improve`, `restore`, `verify`, `render`,
+  `compare`) : identifiants de problèmes stables, travail sur une copie d'après des impressions réelles, `apply` faux par
+  défaut, sauvegarde et appel de restauration rendus, verrous (`lock`), aucun contenu retiré sans `confirm`, PDF vérifié
+  (`validated` jamais vrai si le moteur échoue) ; réponses compactes (`detail: ids`, `compact`). Il distingue les CV de
+  référence des CV uniques (`type`), marque ceux qu'un assistant crée (`provenance`) et supprime des CV uniques en lot
+  (`delete_unique`, aperçu puis `confirm=true`, jamais un CV de référence). Il mesure le remplissage (`fill`), liste ce qu'un
+  CV laisse de la bibliothèque (`unused`) et optimise la mise en page sans toucher au contenu (`optimize` : `goal=auto`,
+  `target_fill`, `priority=lisibilite|espaces`, `advice`). `seav_appearance` règle la densité et les sauts de page ;
+  `seav_themes` pilote la bibliothèque de thèmes (créer, dupliquer, favoris, thème préféré, export et import `.seavtheme`).
+  Correspondances entre langues : `seav_search translations`, `seav_items add_translation` (traduction écrite par
+  l'assistant, à confirmer, sans jamais traduire seul), `link` / `unlink`.
+  Génération autonome : `seav_generate` (`generate` : un CV complet pour une offre en un appel, `plan` : les mêmes choix sans écrire ; jamais d'invention, `status` ready | ready_unmeasured | needs_attention, `missing_skills`), niveaux de confiance et modes de validation (`validation_mode`, `trust`) à l'import et à l'ajout, confirmation par groupe, `undo`, `resolve` (contradictions gardées), `reassess` (relecture contre les documents d'origine), `seav_status preferences` / `seav_profile set_preferences` (réglages « Génération avec une IA »), `seav_search index` (bibliothèque compacte et différentielle) et `review`. Le serveur MCP donne des instructions métier, trois guides (`seav://guide/*`) et trois prompts quand SeaV est exposé.
+  Diagnostics fiables sans PDF : `seav_status` donne les `capabilities` (le moteur d'impression est-il disponible ?), un diagnostic non mesuré donne `pages` et `fill` à `null` (jamais 0 % ni « page pleine »), `improve` annonce un `verdict` précis (`render_unavailable`, `timeout`, `insufficient_content`… et `not_fitting` seulement quand le contenu ne tient vraiment pas), `retryable`, `available_actions` et ne retire ni ne remplace rien quand l'impression échoue. Pertinence : `suggest` et `improve` classent d'après l'offre avec un score expliqué ; `include_pending` / `draft_mode` ouvrent les éléments à confirmer sans jamais les confirmer ; `min_font_pt` / `max_font_pt` ; `seav_appearance fix_contrast` ; `verify` donne une `checklist`.
+
 ## 1.2.1 — 2026-12-25
 
 - Claminder : `claminder_propose_changes` accepte `preapproved` (faux par défaut, accord explicite déjà donné dans la demande ;

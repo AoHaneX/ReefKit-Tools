@@ -99,6 +99,70 @@ fois ; le délai du connecteur (120 s) les couvre.
 disparaissent et un SardiPing fermé n'est pas démarré), `timeout_s` (120), `start_app` (vrai), `command` (développement).
 Aucun dossier : aucun outil ne lit ni n'écrit de fichier.
 
+## SeaV
+
+**Demande à SeaV** (`SeaV.exe --api requête.json réponse.json`) : ReefKit Tools ne contient aucune logique de CV. SeaV
+lit et écrit lui-même son espace de travail (fichiers YAML, écriture tout ou rien avec sauvegarde, verrou court), fenêtre
+ouverte ou non : une fenêtre ouverte suit ce qu'écrit l'assistant. SeaV 0.2.0 ou plus (`>=0.2,<2`), lu dans
+`_internal\seav\assets\agent.json` à côté de l'exécutable : une version plus ancienne n'est **jamais lancée**, elle
+apparaît `incompatible`. SeaV n'est pas listé publiquement (accès caché par code dans ReefKit) : le connecteur n'est listé que sur un PC qui l'a, et la commande
+`seav` n'apparaît pas dans l'aide.
+
+**Détection** : réglage `seav.command` (développement : `["<python>", "-m", "seav"]`, sondé par `status.get`) ; sinon
+`SeaV.exe` de l'installation enregistrée par le launcher (clé `seav`) ou par son installeur (AppId
+`{4FE72B6D-DCC5-4334-8BC4-1BF720CD1821}`), sinon dans le `PATH`. `doctor --deep` lit l'état des données : un SeaV jamais
+ouvert est `not_configured` (« ouvrez-le une fois »).
+
+| Outil | Actions | Écrit |
+| --- | --- | --- |
+| `seav_status` | get (bibliothèques, CV, éléments à confirmer ou à traduire, révision, derniers changements), schema (genres et champs), journal, **preferences** (les réglages « Génération avec une IA » de la personne : stratégie, pages, remplissage visé, thème, mode de validation, consigne libre) | non |
+| `seav_profile` | get, update (identité ; remplacer un champ rempli demande `confirm`), **set_preferences** (les réglages de génération, seulement à la demande de la personne ; la consigne libre ne passe jamais avant une permission ou une règle de sécurité) | oui |
+| `seav_library` | list, create (`copy_from` marque les copies « à traduire »), update, delete, export, import | oui |
+| `seav_search` | find (`mode: ranked` : une offre d'emploi en entrée, les éléments les plus pertinents d'abord, avec leurs meilleurs sous-éléments), similar (avant d'ajouter), duplicates, list (par genre, parent, statut), get (`fields`), translations (les versions d'un élément dans les autres langues : manquante, à traduire, à confirmer), **index** (toute la bibliothèque en lignes `[id, étiquette, drapeaux]` : identifiants stables, `depth: 1` ajoute les enfants, `since_revision` ne donne que ce qui a changé), **review** (ce qui attend, par source, avec la raison, et les contradictions gardées par un import) | non |
+| `seav_items` | add (`trust`, `validation_mode`), update, set_status, confirm (par `ids`, `all` ou **par groupe** : `source`, `lot`, `origin`, `kinds`, `trust` ; sans `confirm=true` elle montre le groupe), **undo** (reprend un import, un ajout ou une confirmation groupée d'après son `lot`), **resolve** (tranche une contradiction : `keep` existing ou imported), **reassess** (relit ce qui attend contre les documents d'origine `sources` ; sans eux rien n'est déclaré vérifié), archive, delete, move, add_translation (enregistre une traduction **écrite par l'assistant**, à confirmer), link / unlink (relie ou détache deux versions, sans toucher aux textes) | oui |
+| `seav_import` | template, preview (n'écrit rien), apply (JSON, Markdown ou fichier d'un dossier autorisé ; `validation_mode`, `trust`, `uncertain`, `detect_conflicts` ; la réponse donne `lot`, `usable_now`, `to_review`, `conflicts`) | oui |
+| `seav_generate` | **generate** (un CV complet pour une offre en un appel : planifie, crée un NOUVEAU CV unique, sélectionne, pose thème et accroche, mesure et remplit ou réduit la page ; ne retire rien faute de mesure) et **plan** (les mêmes choix sans écrire, `explain`) ; `status` ready, ready_unmeasured ou needs_attention, `missing_skills`, `recommendations` | oui (ne crée qu'un CV) |
+| `seav_document` | list (filtres `type`, `provenance`), get, preview (`parts`), **compose** (un CV entier en un appel, tout ou rien : création ou CV existant, réglages, sélection, reformulations, modèle d'apparence, contrôles), create (`type` : `reference` ou `unique`), rename, delete, delete_unique (suppression en lot des CV uniques seulement), set (dont `type`), select (dont `details` : les réalisations, acquis, technologies… que le CV imprime d'un élément), reword (reformulation **pour ce CV seulement**), **fill** (remplissage mesuré par une vraie impression : pages, mots, % de la dernière page, place restante, colonnes ; `verify`, `advice`), **unused** (ce que la bibliothèque a et que le CV n'imprime pas), **compare** (deux CV côte à côte, ou un CV contre une de ses sauvegardes : `with_backup` ; `layout_diff` pour les seules différences de mise en page, `measure` pour les pages, le remplissage et les problèmes des deux), **diagnose** (`cv`, `cvs` ou `all` : par CV les pages, le remplissage, les colonnes, la taille du texte, ce que la bibliothèque pourrait encore ajouter et les problèmes avec un identifiant stable ; ne liste que les CV à traiter ; `detail: ids` pour le moins cher), **suggest** (ce qui tiendrait, classé face au titre et à `offer` ; rien n'est ajouté), **improve** (travaille sur une copie : `mode` layout, enrich ou full ; `lock`, `max_iterations`, `apply` faux par défaut ; renvoie l'avant/après, les ajouts, `invariants`, la sauvegarde et l'appel `restore` ; un `verdict` qui dit pourquoi (`improved`, `no_change`, `regression`, `insufficient_content`, `render_unavailable`, `timeout`, `measurement_failed`, et `not_fitting` seulement quand le contenu ne tient vraiment pas), `retryable`, `content_modified`, `layout_modified`, `available_actions` ; une impression qui échoue ne retire ni ne remplace rien ; `min_font_pt` / `max_font_pt` bornent la taille du texte ; les éléments encore à confirmer restent hors de portée sauf `include_pending` ou `draft_mode`, et ne sont jamais confirmés à la place de la personne), **restore** (un CV depuis une sauvegarde, `confirm`), **verify** (le vrai PDF : pages, texte, liens, ordre ATS ; `checklist` : chaque contrôle `passed`, `failed`, `not_applicable`, `not_performed` ou `unavailable`, dont recouvrement, débordement, en-tête, page presque vide, rubriques vides, contraste ; `validated` n'est vrai que si tout est vérifié), **render** (images PNG des pages, sur demande, dans un dossier autorisé), **optimize** (change seulement la mise en page, jamais un mot : 1 ou 2 pages ou `goal=auto`, remplissage visé `target_fill` en %, `priority=lisibilite`, `advice` pour ce que la bibliothèque pourrait encore ajouter) | oui |
+| `seav_appearance` | get, set (modèle, bannière, photo, couleurs, police, taille, marges, espacement, tailles, décor, colonnes, en-tête, densité de la page `densite`, sauts de page `pagination`), reset, **fix_contrast** (corrige au plus petit pas les couleurs qui ne se lisent pas : `apply` faux par défaut liste les changements, vrai les écrit avec un `undo`), copy, templates, apply_template, save_template, delete_template | oui |
+| `seav_themes` | list (`scope`, `compact`), get, default, set_default (le thème préféré : un nouveau CV le reçoit), create (`from_cv` ou `apparence`), update, rename, duplicate (avec `apparence` posée par-dessus), delete, favorite, **apply** (un CV, plusieurs, une langue ou tous ; remplace le style, garde sauts de page et choix de la photo), export / import (fichier `.seavtheme` d'un dossier autorisé) | oui |
+| `seav_validate` | cv (`final`, `measure`), final, workspace | non |
+| `seav_export` | pdf (contrôlé et relu ; `final` refuse ce qui n’est pas prêt), docx (Word : une colonne, à retoucher), list, data_package, backups, restore | oui |
+
+Toute action de SeaV accepte `compact: true` (réponse courte : identifiants et étiquettes, listes en `columns` + `rows`). Les genres d'éléments
+comptent les sous-éléments d'une expérience, formation, projet ou certification (`formation.acquis`, `projet.technologies`…).
+
+Seuls `seav_status`, `seav_search` et `seav_validate` sont en lecture seule : un outil qui peut écrire est `write`, pour que
+l'indication « lecture seule » du protocole reste vraie. En lecture seule (`seav.read_only`), ces trois outils restent.
+
+**Instructions métier, guides et demandes prêtes** (seulement quand les outils SeaV sont exposés) : le serveur donne au démarrage
+des instructions (ne rien inventer, niveaux de confiance, ne pas faire valider deux fois ce que la personne a fourni, suivre
+ses préférences, ne jamais envoyer de candidature, économiser les appels), trois ressources `seav://guide/generate-cv`,
+`seav://guide/confidence` et `seav://guide/saving-calls`, et trois prompts `seav_generate_cv` (offre, thème), `seav_import_my_cv`
+et `seav_review_pending`. Ce texte aide un assistant ; SeaV applique les mêmes règles lui-même, un client qui l'ignore reste tenu
+par l'application. Le texte est dans `connectors/seav_guide.py`.
+
+**Règles que SeaV applique, quel que soit le client** : rien d'existant n'est remplacé ni supprimé sans `confirm=true`
+(sinon la réponse est `needs_confirmation`, rien n'est modifié) ; ce que la personne fournit elle-même (son CV, ses documents) est utilisable tout de suite (mode `automatic`), ce qu'un assistant
+déduit ou ne sait pas rester « à confirmer » (niveaux de confiance `utilisateur`, `cv_fourni`, `document`, `dit_a_l_ia`, `reformulation`,
+`deduit`, `incertain`) et un CV qui imprime un élément à confirmer ne peut pas être exporté en version finale ; une reformulation (`reword`) ne touche jamais la
+bibliothèque ; chaque écriture fait une sauvegarde (`backups\…-api`) et une ligne de journal ; `base_revision` (la
+`revision` de `seav_status`) refuse une écriture sur des données qui ont changé depuis la lecture. L'assistant ne peut
+régler ni photo ni bannière image (page Apparence de SeaV).
+
+**CV de référence et CV uniques** : un CV est de type `reference` (à garder, par défaut) ou `unique` (fait pour une seule
+candidature, badge « Unique » dans SeaV), et sa provenance est `assistant` (créé par l'API) ou `manual`. Tout CV créé
+par `seav_document create` est marqué `assistant` ; les CV d'avant, et ceux de la personne, ne le sont jamais. `list`
+filtre par `type` et `provenance`. `delete_unique` ne supprime que des CV uniques (tous, ou ceux de `cvs`) : sans
+`confirm=true` la réponse liste les CV concernés (`preview.cvs`) à montrer à la personne ; un CV de référence cité est
+refusé, une suppression qui ne laisserait aucun CV l'est aussi, et ni le profil ni les bibliothèques ne sont touchés.
+
+**Dossiers** : les chemins (`path`, `dest_dir`) doivent être dans un dossier autorisé (`config add-dir`, `--allow-dir`) ;
+ils sont contrôlés ici, puis la liste est envoyée à SeaV (`allow_dirs`) qui les contrôle à son tour. Sans dossier de
+destination, les PDF restent dans `output\` de l'espace de travail de SeaV.
+
+**Réglages** (`seav.*`) : `enabled`, `read_only` (faux par défaut), `timeout_s` (120 : imprimer un PDF démarre un moteur
+de rendu), `command` (développement).
+
 ## Manta Layers
 
 **Pilote** `mantalayers-mcp` (serveur MCP stdio de Manta Layers, qui utilise le modèle et le moteur de rendu de l'éditeur
@@ -216,6 +280,7 @@ fichiers à importer. Aucune macro n'est jamais exécutée par ReefKit Tools.
 | Claminder | lecture, proposition, application sur le **vrai** connecteur avec compte fictif (stdio), puis HTTP + jeton Bearer sur le **vrai** serveur en local | OAuth ; l'exe `Claminder.exe --mcp-stdio` ; serveur distant réel ; application non publiée | **moyenne** (bêta) |
 | CoralPick | scénarios complets par MCP et CLI contre le **vrai** CoralPick et les deux exécutables construits, fenêtre ouverte et fermée | session avec un assistant réel ; fenêtre affichée à l'écran ; installeur | **élevée** ; demande CoralPick 1.1.0 ou plus |
 | SardiPing | contre le **vrai** SardiPing (sans fenêtre, profil temporaire), démarré par la requête puis conservé après la fin de la session MCP : lectures (état, pannes, statistiques, débit utilisé), cartes réseau, consommation par programme (aucun chemin dans la réponse), diagnostic suivi jusqu'à son résultat, redémarrage **refusé** tant que le réglage est décoché (rien n'est redémarré) ; les 17 outils, le contrat et les erreurs avec un faux SardiPing | **redémarrage réel d'une carte avec l'invite de Windows** ; test de débit et téléchargement réels (non lancés) ; assistant réel ; SardiPing 1.0.0 publié n'a pas les outils `_apps`, `_adapters`, `_restart` ; deux « réponse illisible » passagères du canal local de SardiPing pendant la mise au point, jamais revues depuis (plus de 30 exécutions de ce test, dont 23 avec le canal tracé, et ~190 requêtes à froid dont sous charge maximale) : cause non trouvée ; la lecture par programme, elle, dépassait 90 s deux fois sur sept et a été accélérée côté SardiPing | **élevée** côté logique, **à confirmer** côté redémarrage réel |
+| SeaV | 12 outils : contrat et erreurs avec un faux SeaV (205 tests), puis scénario complet contre le **vrai** SeaV par session MCP et par CLI (import de données professionnelles, CV pour une offre, reformulation, PDF dans un dossier autorisé, refus sans accord, refus hors dossier, thèmes, amélioration autonome d'un CV avec vérification du PDF, image d'une page et restauration) | assistant réel ; installateur et exécutable construits ; SeaV en accès caché | **élevée** côté logique, **à confirmer** côté installation |
 | OctoTap | validation = règles d'OctoTap ; importeur officiel accepte les fichiers (FakeBackend) ; lecture d'un vrai profil créé par OctoTap, sans le modifier | import dans l'application graphique ; écriture dans le profil ; planification | **partielle par conception** : fichiers à importer, profil en lecture seule |
 
 ## Ajouter une application
